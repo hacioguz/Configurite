@@ -19,7 +19,7 @@ public class StoreBenchmarks
     private SqliteConfiguriteStore _store = null!;
 
     [Params(10, 100, 1000)]
-    public int RowCount{ get; set; }
+    public int RowCount { get; set; }
 
     [GlobalSetup]
     public void Setup()
