@@ -1,6 +1,8 @@
 using BenchmarkDotNet.Attributes;
 using Configurite.Storage;
 using Microsoft.Data.Sqlite;
+// ReSharper disable UnusedAutoPropertyAccessor.Global
+// ReSharper disable NullableWarningSuppressionIsUsed
 
 namespace Configurite.Benchmarks;
 
@@ -17,7 +19,7 @@ public class StoreBenchmarks
     private SqliteConfiguriteStore _store = null!;
 
     [Params(10, 100, 1000)]
-    public int RowCount;
+    public int RowCount{ get; set; }
 
     [GlobalSetup]
     public void Setup()
@@ -35,7 +37,10 @@ public class StoreBenchmarks
     public void Cleanup()
     {
         SqliteConnection.ClearAllPools();
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
     }
 
     [Benchmark]

@@ -1,5 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using Configurite.Encryption;
+// ReSharper disable UnusedAutoPropertyAccessor.Global
+// ReSharper disable NullableWarningSuppressionIsUsed
 
 namespace Configurite.Benchmarks;
 
@@ -10,14 +12,14 @@ namespace Configurite.Benchmarks;
 ///     Kapasite planlaması için bir baseline sağlar.
 /// </summary>
 [MemoryDiagnoser]
-public class EncryptionBenchmarks
+public class EncryptionBenchmarks : IDisposable
 {
     private AesGcmConfigEncryptor _enc = null!;
     private string _ciphertext = null!;
     private byte[] _salt = null!;
 
     [Params(16, 256, 4096)]
-    public int PayloadSizeBytes;
+    public int PayloadSizeBytes { get; set; }
 
     private string _payload = null!;
 
@@ -47,5 +49,10 @@ public class EncryptionBenchmarks
         var enc = new AesGcmConfigEncryptor("benchmark-master-key", _salt);
         enc.Dispose();
         return enc;
+    }
+
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
     }
 }

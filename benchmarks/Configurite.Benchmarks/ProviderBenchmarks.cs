@@ -1,8 +1,11 @@
 using BenchmarkDotNet.Attributes;
-using Configurite;
 using Configurite.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
+// ReSharper disable UnassignedField.Global
+// ReSharper disable RedundantNameQualifier
+// ReSharper disable NullableWarningSuppressionIsUsed
+// ReSharper disable UnusedAutoPropertyAccessor.Global
 
 namespace Configurite.Benchmarks;
 
@@ -19,7 +22,7 @@ public class ProviderBenchmarks
     private string _encryptedDbPath = null!;
 
     [Params(10, 100, 1000)]
-    public int RowCount;
+    public int RowCount { get; set; }
 
     [GlobalSetup]
     public void Setup()
@@ -58,7 +61,10 @@ public class ProviderBenchmarks
         SqliteConnection.ClearAllPools();
         foreach (var p in new[] { _plainDbPath, _encryptedDbPath })
         {
-            if (File.Exists(p)) File.Delete(p);
+            if (File.Exists(p))
+            {
+                File.Delete(p);
+            }
         }
     }
 
