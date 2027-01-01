@@ -12,10 +12,17 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
+# EN: CI only reads the code. It runs on pull requests from anyone, so its token must not
+#     be able to write anything.
+# TR: CI yalnız kodu okur. Herkesin açtığı pull request'lerde çalıştığı için jetonu hiçbir
+#     yere yazamamalıdır.
+permissions:
+  contents: read
+
 jobs:
   # ----------------------------------------------------------------
   # Job 1: matrix test run — every TFM x every supported OS.
-  # 9 jobs total. Each restores once and runs xUnit for one TFM.
+  # 12 jobs total. Each restores once and runs xUnit for one TFM.
   # ----------------------------------------------------------------
   test:
     name: test (${{ matrix.os }} / ${{ matrix.tfm }})
@@ -24,20 +31,23 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        tfm: [net8.0, net9.0, net10.0]
+        tfm: [net8.0, net9.0, net10.0, net11.0]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - name: Setup .NET (8 + 9 + 10)
-        uses: actions/setup-dotnet@v5
+      - name: Setup .NET (8 + 9 + 10 + 11)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Restore
-        run: dotnet restore Configurite.slnx
+        run: dotnet restore Configurite.slnx --locked-mode
 
       - name: Build
         run: dotnet build Configurite.slnx --configuration Release --no-restore
@@ -51,31 +61,87 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: test-results-${{ matrix.os }}-${{ matrix.tfm }}
           path: TestResults/*.trx
           retention-days: 14
 
   # ----------------------------------------------------------------
-  # Job 2: pack — runs once on Linux. Packs all 9 nupkg + 9 snupkg
-  # for the synchronous release version derived from the tag, or
-  # 0.0.0-dev when running on main without a tag.
+  # EN: The PostgreSQL tests against a real server; the matrix above skips them. The database
+  #     lives only as long as this job, so it has no password. Its port on the runner is chosen
+  #     by Docker. The image is pinned; update the version and the digest together.
+  # TR: PostgreSQL testleri gerçek bir sunucuyla; yukarıdaki matris bunları atlar. Veritabanı
+  #     yalnız bu iş süresince yaşadığı için parolası yoktur. Dışarıya açılan portu Docker
+  #     seçer. İmaj sabitlidir; sürümü ve özeti birlikte güncelleyin.
   # ----------------------------------------------------------------
-  pack:
-    name: pack (8.x / 9.x / 10.x)
-    needs: test
+  postgres:
+    name: PostgreSQL tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
+
+      - name: Restore
+        run: dotnet restore Configurite.slnx --locked-mode
+
+      - name: Build
+        run: dotnet build tests/Configurite.Tests/Configurite.Tests.csproj --configuration Release --no-restore
+
+      - name: Test
+        env:
+          CONFIGURITE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports['5432'] }};Username=postgres;Database=postgres
+        run: |
+          for tfm in net8.0 net9.0 net10.0 net11.0; do
+            dotnet test tests/Configurite.Tests/Configurite.Tests.csproj \
+              --configuration Release --no-build --framework "$tfm" \
+              --filter 'FullyQualifiedName~PostgresDatabaseTests' \
+              -- RunConfiguration.TreatNoTestsAsError=true
+          done
+
+  # ----------------------------------------------------------------
+  # Job 2: pack — runs once on Linux. Packs all 16 nupkg + 16 snupkg
+  # for the synchronous release version derived from the tag, or
+  # 0.0.0-dev when running on main without a tag.
+  # ----------------------------------------------------------------
+  pack:
+    name: pack (8.x / 9.x / 10.x / 11.x)
+    needs: [test, postgres]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
 
       - name: Resolve version (tag → minor.patch, else 0.0.0-dev)
         id: ver
@@ -92,15 +158,20 @@ jobs:
           fi
 
       - name: Pack all TFM lines
+        env:
+          MINOR: ${{ steps.ver.outputs.minor }}
+          PATCH: ${{ steps.ver.outputs.patch }}
         run: |
           chmod +x scripts/pack-all.sh
-          scripts/pack-all.sh --minor ${{ steps.ver.outputs.minor }} --patch ${{ steps.ver.outputs.patch }}
+          scripts/pack-all.sh --minor "$MINOR" --patch "$PATCH"
 
       - name: Upload packages
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: nuget-packages
-          path: out/*.*nupkg
+          path: |
+            out/*.*nupkg
+            out/*.cdx.json
           retention-days: 90
 
   # ----------------------------------------------------------------
@@ -110,13 +181,42 @@ jobs:
     name: format check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          dotnet-version: 10.0.x
+          persist-credentials: false
 
-      - run: dotnet format Configurite.slnx --verify-no-changes --severity warn
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore
+        run: dotnet restore Configurite.slnx --locked-mode
+
+      - run: dotnet format Configurite.slnx --no-restore --verify-no-changes --severity warn
+
+  # ----------------------------------------------------------------
+  # EN: Every action must be pinned to a full commit SHA. A tag such as
+  #     "v5" can be moved to different code after we reviewed it.
+  # TR: Her action tam commit SHA'sına sabitlenir. "v5" gibi bir etiket,
+  #     biz inceledikten sonra başka bir koda taşınabilir.
+  # ----------------------------------------------------------------
+  pinned-actions:
+    name: pinned actions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Reject actions that are not pinned to a commit
+        run: |
+          unpinned=$(grep -rnE '^[[:space:]]*(-[[:space:]]+)?uses:' .github/workflows \
+            | grep -vE 'uses:[[:space:]]+(\./|[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$))' || true)
+          if [ -n "$unpinned" ]; then
+            echo "$unpinned"
+            echo "::error::Pin these actions to a full commit SHA."
+            exit 1
+          fi
 
   # ----------------------------------------------------------------
   # Job 4: vulnerability scan — fails the build on any direct or
@@ -126,17 +226,20 @@ jobs:
     name: vulnerability scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Restore
-        run: dotnet restore Configurite.slnx
+        run: dotnet restore Configurite.slnx --locked-mode
 
       - name: Scan vulnerable packages
         run: |

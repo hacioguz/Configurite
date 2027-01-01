@@ -3,18 +3,25 @@ namespace Configurite.Internal;
 /// <summary>
 /// EN: Watches a SQLite database file (and its -journal / -wal / -shm sidecars) for changes
 ///     and invokes a callback after a short debounce window. Thread-safe.
+///     File system events are backed by a once-a-second size and timestamp check, because macOS
+///     reports a change only when the file is closed and SQLite keeps the -wal file open.
 /// TR: Bir SQLite veritabanı dosyasını (ve -journal / -wal / -shm yan dosyalarını) değişiklikler
 ///     için izler; kısa bir debounce penceresi sonrası geri çağrımı tetikler. Thread-safe'dir.
+///     Dosya sistemi olaylarının yanında saniyede bir boyut ve zaman damgasına da bakılır; çünkü
+///     macOS değişikliği ancak dosya kapanınca bildirir, SQLite ise -wal dosyasını açık tutar.
 /// </summary>
 internal sealed class SqliteFileWatcher : IDisposable
 {
     private static readonly TimeSpan DefaultDebounce = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
     private readonly FileSystemWatcher _watcher;
     private readonly Action _onChanged;
     private readonly Timer _debounceTimer;
+    private readonly Timer _pollTimer;
     private readonly TimeSpan _debounce;
     private readonly string _baseFileName;
+    private readonly string _databasePath;
 #if NET9_0_OR_GREATER
     // EN: net9.0+ ships System.Threading.Lock — better codegen than the legacy Monitor-on-object pattern.
     // TR: net9.0+ System.Threading.Lock'u getirir — eski Monitor-on-object desenine göre daha iyi codegen.
@@ -22,6 +29,7 @@ internal sealed class SqliteFileWatcher : IDisposable
 #else
     private readonly object _gate = new();
 #endif
+    private DatabaseStamp _lastStamp;
     private bool _pending;
     private bool _disposed;
 
@@ -45,6 +53,7 @@ internal sealed class SqliteFileWatcher : IDisposable
             Directory.CreateDirectory(directory);
         }
 
+        _databasePath = Path.GetFullPath(databasePath);
         _baseFileName = Path.GetFileName(databasePath);
         _onChanged = onChanged;
         _debounce = debounce ?? DefaultDebounce;
@@ -67,7 +76,53 @@ internal sealed class SqliteFileWatcher : IDisposable
         _watcher.Deleted += OnFileEvent;
 
         _watcher.EnableRaisingEvents = true;
+
+        _lastStamp = ReadStamp();
+        _pollTimer = new Timer(OnPoll, null, PollInterval, PollInterval);
     }
+
+    private void OnPoll(object? state)
+    {
+        var stamp = ReadStamp();
+        lock (_gate)
+        {
+            if (_disposed || stamp == _lastStamp)
+            {
+                return;
+            }
+
+            _lastStamp = stamp;
+            if (!_pending)
+            {
+                _pending = true;
+                _debounceTimer.Change(_debounce, Timeout.InfiniteTimeSpan);
+            }
+        }
+    }
+
+    private DatabaseStamp ReadStamp()
+        => new(ReadFileStamp(_databasePath), ReadFileStamp(_databasePath + "-wal"));
+
+    private static (long Length, DateTime LastWriteUtc) ReadFileStamp(string path)
+    {
+        try
+        {
+            // EN: An empty -wal appears whenever a connection opens. Treating it like a missing file
+            //     keeps our own read from looking like a change.
+            // TR: Her bağlantı açılışında boş bir -wal oluşur. Yok saymak, kendi okumamızın
+            //     değişiklik sanılmasını önler.
+            var file = new FileInfo(path);
+            return file.Exists && file.Length > 0 ? (file.Length, file.LastWriteTimeUtc) : default;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
+    }
+
+    private readonly record struct DatabaseStamp(
+        (long Length, DateTime LastWriteUtc) Database,
+        (long Length, DateTime LastWriteUtc) Wal);
 
     private void OnFileEvent(object? sender, FileSystemEventArgs e)
     {
@@ -105,6 +160,11 @@ internal sealed class SqliteFileWatcher : IDisposable
 
     private void OnDebounceElapsed(object? state)
     {
+        // EN: Taken before the callback reads the database: a write that lands during the read is
+        //     still caught by the next poll, and the change being handled is not reported twice.
+        // TR: Geri çağrım veritabanını okumadan önce alınır: okuma sırasında gelen yazma sonraki
+        //     yoklamada yakalanır, işlenmekte olan değişiklik ise ikinci kez bildirilmez.
+        var stamp = ReadStamp();
         bool shouldFire;
         lock (_gate)
         {
@@ -114,6 +174,7 @@ internal sealed class SqliteFileWatcher : IDisposable
             }
 
             _pending = false;
+            _lastStamp = stamp;
             shouldFire = true;
         }
 
@@ -154,6 +215,7 @@ internal sealed class SqliteFileWatcher : IDisposable
         _watcher.Renamed -= OnFileEvent;
         _watcher.Deleted -= OnFileEvent;
         _watcher.Dispose();
+        _pollTimer.Dispose();
         _debounceTimer.Dispose();
     }
 }

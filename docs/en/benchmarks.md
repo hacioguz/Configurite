@@ -14,7 +14,7 @@ The goal is to give a feel for *order of magnitude*, not vendor-comparable absol
 | Decrypt | 16 B | **2.0 µs** | 376 B |
 | Decrypt | 256 B | 2.4 µs | 1.6 KB |
 | Decrypt | 4 KB | 6.9 µs | 20 KB |
-| **PBKDF2 key derivation** (200 000 iterations, one-time per process) | — | **30.5 ms** | 159 B |
+| **PBKDF2 key derivation** (600 000 iterations, one-time per process; measured 2027-01 on .NET 10) | — | **90 ms** | 1.1 KB |
 
 **Takeaway**: AES-GCM itself is essentially free at config-secret sizes (single digits of microseconds). The PBKDF2 cost is one-time per process and amortizes across every encrypted row.
 
@@ -45,16 +45,18 @@ The goal is to give a feel for *order of magnitude*, not vendor-comparable absol
 
 ## Provider load
 
+> Measured 2027-01 on .NET 10, Apple M4 Pro.
+
 | Scenario | Row count | Mean | Allocated |
 |---|---:|---:|---:|
-| Plain values only | 10 | **43 µs** | 13 KB |
-| Plain values only | 100 | 94 µs | 44 KB |
-| Plain values only | 1 000 | 600 µs | 359 KB |
-| 50% encrypted (with master key resolution) | 10 | **38 ms** | 16 KB |
-| 50% encrypted | 100 | 39 ms | 67 KB |
-| 50% encrypted | 1 000 | 34 ms | 580 KB |
+| Plain values only | 10 | **35 µs** | 16 KB |
+| Plain values only | 100 | 73 µs | 33 KB |
+| Plain values only | 1 000 | 467 µs | 262 KB |
+| 50% encrypted (with master key resolution) | 10 | **90 ms** | 21 KB |
+| 50% encrypted | 100 | 91 ms | 64 KB |
+| 50% encrypted | 1 000 | 93 ms | 549 KB |
 
-**Takeaway**: An app that uses encrypted secrets pays ~30 ms once at startup for PBKDF2; after that the per-row decrypt cost is negligible (a few µs). For an app that does **not** use encryption at all, full configuration load is sub-millisecond up to ~100 keys.
+**Takeaway**: An app that uses encrypted secrets pays ~90 ms once at startup for PBKDF2; after that the per-row decrypt cost is negligible (a few µs). For an app that does **not** use encryption at all, full configuration load is sub-millisecond up to ~100 keys.
 
 ## What this means in practice
 
@@ -62,8 +64,8 @@ The goal is to give a feel for *order of magnitude*, not vendor-comparable absol
 |---|---|
 | Tiny service, plain config | ~50 µs |
 | Typical web API, ~100 keys, no encryption | ~100 µs |
-| Production app with encrypted secrets | ~30 ms (one-time PBKDF2) |
-| Big monolith, ~1 000 keys, half encrypted | ~35 ms |
+| Production app with encrypted secrets | ~90 ms (one-time PBKDF2) |
+| Big monolith, ~1 000 keys, half encrypted | ~93 ms |
 
 Configurite is not on the hot path of any request — the only relevant numbers are *startup* and *hot reload*. Both finish well under any reasonable target.
 

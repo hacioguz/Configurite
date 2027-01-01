@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 300" role="img" aria-labelledby="t d" lang="tr" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">Ana anahtar nerede aranır</title>
+  <desc id="d">Sırayla: MasterKey seçeneği, CONFIGURITE_MASTER_KEY ortam değişkeni, ev klasöründeki anahtar dosyası. İlk bulunan kullanılır. Hiçbiri yoksa düz değerler yüklenir, şifreli değerler hata verir.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="978" height="298" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="25" y="40" width="200" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="125.0" y="76.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">1. MasterKey</text>
+  <text x="125.0" y="96.0" text-anchor="middle" font-size="13" fill="#334155">kodda verilir</text>
+  <path d="M225 80H267" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="246" y="68" text-anchor="middle" font-size="13" fill="#334155">yok</text>
+  <path d="M125 120V197" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="270" y="40" width="200" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="370.0" y="76.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">2. Ortam değişkeni</text>
+  <text x="370.0" y="96.0" text-anchor="middle" font-size="13" fill="#334155">CONFIGURITE_MASTER_KEY</text>
+  <path d="M470 80H512" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="491" y="68" text-anchor="middle" font-size="13" fill="#334155">yok</text>
+  <path d="M370 120V197" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="515" y="40" width="200" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="615.0" y="76.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">3. Anahtar dosyası</text>
+  <text x="615.0" y="96.0" text-anchor="middle" font-size="13" fill="#334155">~/.configurite/master.key</text>
+  <path d="M715 80H757" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="736" y="68" text-anchor="middle" font-size="13" fill="#334155">yok</text>
+  <path d="M615 120V197" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="384" y="162" text-anchor="start" font-size="13" fill="#334155">ilk bulunan kullanılır</text>
+  <rect x="760" y="40" width="195" height="80" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="857.5" y="67.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Anahtar yok</text>
+  <text x="857.5" y="87.0" text-anchor="middle" font-size="13" fill="#334155">şifreli değerler</text>
+  <text x="857.5" y="105.0" text-anchor="middle" font-size="13" fill="#334155">yüklemeyi durdurur</text>
+  <rect x="25" y="200" width="690" height="65" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="370.0" y="228.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Değerler bu anahtarla çözülür</text>
+  <text x="370.0" y="248.5" text-anchor="middle" font-size="13" fill="#334155">bellekte durur, veritabanına yazılmaz</text>
+</svg>

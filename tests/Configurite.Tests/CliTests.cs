@@ -194,4 +194,70 @@ public sealed class CliTests : IDisposable
         Run("delete", _dbPath, "AppName").code.Should().Be(0);
         Run("get", _dbPath, "AppName").code.Should().Be(5);
     }
+
+    [Fact]
+    public void Rotate_KeysFromFiles_WorksWithoutWarning()
+    {
+        var oldKey = _dbPath + ".old.key";
+        var newKey = _dbPath + ".new.key";
+        File.WriteAllText(oldKey, "old-key\n");
+        File.WriteAllText(newKey, "new-key\n");
+        try
+        {
+            Run("init", _dbPath);
+            Run("set", _dbPath, "Secret", "shh", "--encrypt", "--master-key-file", oldKey).code.Should().Be(0);
+
+            var (code, _, stderr) = Run("rotate", _dbPath, "--old-file", oldKey, "--new-file", newKey);
+            code.Should().Be(0);
+            stderr.Should().BeEmpty();
+
+            // EN: The trailing newline must not have become part of the key.
+            // TR: Sondaki satır sonu anahtarın parçası olmamalı.
+            Run("get", _dbPath, "Secret", "--master-key", "new-key").stdout.Trim().Should().Be("shh");
+        }
+        finally
+        {
+            File.Delete(oldKey);
+            File.Delete(newKey);
+        }
+    }
+
+    [Fact]
+    public void Rotate_KeysFromStandardInput_ReadsOldThenNew()
+    {
+        Run("init", _dbPath);
+        Run("set", _dbPath, "Secret", "shh", "--encrypt", "--master-key", "old-key");
+
+        var original = Console.In;
+        try
+        {
+            Console.SetIn(new StringReader("old-key\nnew-key\n"));
+            Run("rotate", _dbPath, "--old-file", "-", "--new-file", "-").code.Should().Be(0);
+        }
+        finally
+        {
+            Console.SetIn(original);
+        }
+
+        Run("get", _dbPath, "Secret", "--master-key", "new-key").stdout.Trim().Should().Be("shh");
+    }
+
+    [Fact]
+    public void KeyOnCommandLine_StillWorks_ButWarnsWithoutRepeatingTheKey()
+    {
+        Run("init", _dbPath);
+        var (code, _, stderr) = Run("set", _dbPath, "Secret", "shh", "--encrypt", "--master-key", "very-secret-key");
+
+        code.Should().Be(0);
+        stderr.Should().Contain("warning: --master-key").And.NotContain("very-secret-key");
+    }
+
+    [Fact]
+    public void KeyInput_BothFormsOrMissingFile_Fails()
+    {
+        Run("init", _dbPath);
+        Run("rotate", _dbPath, "--old", "a", "--old-file", "b", "--new", "c").code.Should().Be(2);
+        Run("rotate", _dbPath, "--new", "c").code.Should().Be(2);
+        Run("rotate", _dbPath, "--old-file", _dbPath + ".missing", "--new", "c").code.Should().Be(3);
+    }
 }

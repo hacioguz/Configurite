@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" role="img" aria-labelledby="t d" lang="tr" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">Configurite uygun mu?</title>
+  <desc id="d">Üç soru. Zaten bir sır yöneticiniz varsa onu kullanmayı sürdürün. Birden fazla makine aynı ayarları paylaşacaksa PostgreSQL deposu ve kendi yükleme kodunuz. Yeniden başlatınca silinmeyen bir klasör yoksa uygun değil. Diğer durumda SQLite ile Configurite.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="978" height="418" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="40" y="30" width="400" height="65" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="240.0" y="58.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Bir sır yöneticiniz zaten var mı?</text>
+  <text x="240.0" y="78.5" text-anchor="middle" font-size="13" fill="#334155">Vault, Key Vault, KMS</text>
+  <rect x="620" y="30" width="320" height="65" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="780.0" y="58.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Onu kullanmayı sürdürün</text>
+  <text x="780.0" y="78.5" text-anchor="middle" font-size="13" fill="#334155">burada kazancınız olmaz</text>
+  <path d="M440 62H617" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="528" y="54" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">evet</text>
+  <path d="M240 95V122" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="252" y="114" text-anchor="start" font-size="13" font-weight="600" fill="#334155">hayır</text>
+  <rect x="40" y="125" width="400" height="65" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="240.0" y="153.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Ayarları birden fazla makine mi paylaşacak?</text>
+  <text x="240.0" y="173.5" text-anchor="middle" font-size="13" fill="#334155">aynı anda</text>
+  <rect x="620" y="125" width="320" height="65" rx="8" fill="#f0f9ff" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="780.0" y="153.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">PostgreSQL deposu</text>
+  <text x="780.0" y="173.5" text-anchor="middle" font-size="13" fill="#334155">yükleme kodunu siz yazarsınız</text>
+  <path d="M440 157H617" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="528" y="149" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">evet</text>
+  <path d="M240 190V217" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="252" y="209" text-anchor="start" font-size="13" font-weight="600" fill="#334155">hayır</text>
+  <rect x="40" y="220" width="400" height="65" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="240.0" y="248.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Kalıcı bir klasör var mı?</text>
+  <text x="240.0" y="268.5" text-anchor="middle" font-size="13" fill="#334155">yeniden başlatınca silinmeyen</text>
+  <rect x="620" y="220" width="320" height="65" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="780.0" y="248.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Uygun değil</text>
+  <text x="780.0" y="268.5" text-anchor="middle" font-size="13" fill="#334155">değişiklikler kaybolur</text>
+  <path d="M440 252H617" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="528" y="244" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">hayır</text>
+  <path d="M240 285V312" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="252" y="304" text-anchor="start" font-size="13" font-weight="600" fill="#334155">evet</text>
+  <rect x="40" y="315" width="400" height="70" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="240.0" y="346.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Configurite + SQLite</text>
+  <text x="240.0" y="366.0" text-anchor="middle" font-size="13" fill="#334155">bu kılavuz</text>
+</svg>

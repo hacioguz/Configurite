@@ -1,4 +1,5 @@
 using Configurite;
+using Configurite.Internal;
 using Configurite.Storage;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -95,11 +96,79 @@ public sealed class HotReloadTests : IDisposable
         // Dış yazıcı dosyayı değiştirir. Watcher debounce edip tetikler.
         store.Upsert("Greeting", "v2", isEncrypted: false, environment: null);
 
-        var fired = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-        fired.Should().Be(tcs.Task, "FileSystemWatcher should fire within 5 seconds");
+        // Throws TimeoutException if the FileSystemWatcher stays silent for 5 seconds.
+        // FileSystemWatcher 5 saniye içinde tetiklenmezse TimeoutException fırlatır.
+        await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         provider.TryGet("Greeting", out var value).Should().BeTrue();
         value.Should().Be("v2");
+    }
+
+    [Fact]
+    public async Task Writes_FromConnectionThatStaysOpen_AreDetected()
+    {
+        var store = new SqliteConfiguriteStore(_dbPath);
+        store.EnsureSchema();
+        store.Upsert("Greeting", "v1", isEncrypted: false, environment: null);
+
+        // EN: Never closed during the test, which is what hides the change from macOS file events.
+        //     Unpooled, so ClearAllPools cannot close it either.
+        // TR: Test boyunca kapanmaz; macOS dosya olaylarından değişikliği gizleyen de budur.
+        //     Havuz dışıdır, ClearAllPools da onu kapatamaz.
+        using var writer = new SqliteConnection($"Data Source={_dbPath};Pooling=False");
+        writer.Open();
+
+        using var provider = new SqliteConfigurationProvider(new ConfiguriteOptions
+        {
+            DatabasePath = _dbPath,
+            ReloadOnChange = true,
+        });
+        provider.Load();
+
+        foreach (var expected in new[] { "v2", "v3" })
+        {
+            Execute(writer, $"UPDATE Configuration SET Value = '{expected}' WHERE Key = 'Greeting';");
+            await WaitForValueAsync(provider, "Greeting", expected);
+        }
+    }
+
+    [Fact]
+    public async Task Watcher_ReportsOneChangeOnce_AndStaysQuietWhenIdle()
+    {
+        using var writer = new SqliteConnection($"Data Source={_dbPath};Pooling=False");
+        writer.Open();
+        Execute(writer, "PRAGMA journal_mode=WAL; CREATE TABLE T (V INTEGER);");
+
+        var calls = 0;
+        using var watcher = new SqliteFileWatcher(_dbPath, () => Interlocked.Increment(ref calls));
+
+        // EN: Events for the file creation above may still arrive; let them pass.
+        // TR: Yukarıdaki dosya oluşturmanın olayları gecikmeli gelebilir; geçmelerini bekle.
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        var before = Volatile.Read(ref calls);
+
+        Execute(writer, "INSERT INTO T VALUES (1);");
+        await Task.Delay(TimeSpan.FromSeconds(3.5));
+
+        (Volatile.Read(ref calls) - before).Should().Be(1);
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static async Task WaitForValueAsync(SqliteConfigurationProvider provider, string key, string expected)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        string? actual;
+        while (!provider.TryGet(key, out actual) || actual != expected)
+        {
+            DateTime.UtcNow.Should().BeBefore(deadline, "'{0}' should have been reloaded, last value was '{1}'", expected, actual);
+            await Task.Delay(50);
+        }
     }
 
     [Fact]

@@ -13,8 +13,8 @@ public interface IConfiguriteAuditLog
     /// TR: Geçerli UTC zaman damgasıyla yeni bir denetim kaydı ekler.
     /// </summary>
     /// <param name="operation">
-    /// EN: Operation type — typically <c>Upsert</c>, <c>Delete</c>, or <c>Rotate</c>.
-    /// TR: İşlem türü — genellikle <c>Upsert</c>, <c>Delete</c> veya <c>Rotate</c>.
+    /// EN: Operation type — typically <c>Upsert</c>, <c>Delete</c>, <c>Reveal</c>, or <c>Rotate</c>.
+    /// TR: İşlem türü — genellikle <c>Upsert</c>, <c>Delete</c>, <c>Reveal</c> veya <c>Rotate</c>.
     /// </param>
     /// <param name="key">
     /// EN: Configuration key affected, or <see langword="null"/> for global operations like rotation.

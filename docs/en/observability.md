@@ -1,7 +1,5 @@
 # Observability
 
-> Available since `Configurite` 8.5 / 9.5 / 10.5.
-
 Configurite emits structured logs and OpenTelemetry signals out of the box. Plug them into your existing pipeline with one line each.
 
 ## ILogger
@@ -11,7 +9,7 @@ Pass any `ILogger` (or rely on `Microsoft.Extensions.Logging.Abstractions` no-op
 ```csharp
 builder.Configuration.AddConfigurite(opts =>
 {
-    opts.DatabasePath = "appsettings.db";
+    opts.DatabasePath = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
     opts.Logger       = builder.Services.BuildServiceProvider()
                               .GetRequiredService<ILoggerFactory>()
                               .CreateLogger("Configurite");

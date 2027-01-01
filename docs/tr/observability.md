@@ -1,7 +1,5 @@
 # Gözlemlenebilirlik
 
-> `Configurite` 8.5 / 9.5 / 10.5'ten itibaren mevcut.
-
 Configurite kutudan çıkar çıkmaz yapılandırılmış log'lar ve OpenTelemetry sinyalleri üretir. Mevcut pipeline'ınıza her birini tek satırla bağlayın.
 
 ## ILogger
@@ -11,7 +9,7 @@ Herhangi bir `ILogger` geçirin (veya `Microsoft.Extensions.Logging.Abstractions
 ```csharp
 builder.Configuration.AddConfigurite(opts =>
 {
-    opts.DatabasePath = "appsettings.db";
+    opts.DatabasePath = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
     opts.Logger       = builder.Services.BuildServiceProvider()
                               .GetRequiredService<ILoggerFactory>()
                               .CreateLogger("Configurite");

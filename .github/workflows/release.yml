@@ -3,29 +3,46 @@ name: Release
 on:
   push:
     tags:
-      - 'v*.*.*'      # synchronous release: v8.5.0 -> minor=5 patch=0, packs 8.5.0+9.5.0+10.5.0
+      - 'v*.*.*'      # synchronous release: v8.5.0 -> minor=5 patch=0, packs 8.5.0+9.5.0+10.5.0+11.5.0
       - 'v*-net8'     # net8-only hotfix:  v8.4.1-net8
       - 'v*-net9'
       - 'v*-net10'
+      - 'v*-net11'
 
 env:
   DOTNET_NOLOGO: true
 
-jobs:
-  release:
-    name: pack + publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write     # for creating GitHub Release
-    steps:
-      - uses: actions/checkout@v5
+# EN: Three jobs, each with only the access it needs:
+#       build    runs project and package code, can only read
+#       publish  waits for approval, signs where the files came from, trades its GitHub
+#                identity for a one-hour NuGet key
+#       release  creates the GitHub Release
+#     No long-lived NuGet key is stored anywhere. Setup steps are in CONTRIBUTING.md.
+# TR: Üç iş var, her birinin yetkisi yalnız gerektiği kadar:
+#       build    proje ve paket kodunu çalıştırır, yalnız okur
+#       publish  onay bekler, dosyaların nereden geldiğini imzalar, GitHub kimliğini bir
+#                saatlik NuGet anahtarıyla değiştirir
+#       release  GitHub Release'i oluşturur
+#     Uzun ömürlü NuGet anahtarı hiçbir yerde saklanmaz. Kurulum adımları CONTRIBUTING.md'de.
+permissions:
+  contents: read
 
-      - uses: actions/setup-dotnet@v5
+jobs:
+  build:
+    name: test + pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Parse tag
         id: parse
@@ -36,97 +53,49 @@ jobs:
           SUFFIX="${TAG#${BASE}}"
 
           if [[ ! "$BASE" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            echo "::error::Tag $TAG does not match v<major>.<minor>.<patch> [optional -net8/-net9/-net10]" >&2
+            echo "::error::Tag $TAG does not match v<major>.<minor>.<patch> [optional -net8/-net9/-net10/-net11]" >&2
             exit 1
           fi
           echo "minor=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
           echo "patch=${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
           case "$SUFFIX" in
-            -net8)  echo "line=net8"  >> "$GITHUB_OUTPUT" ;;
-            -net9)  echo "line=net9"  >> "$GITHUB_OUTPUT" ;;
-            -net10) echo "line=net10" >> "$GITHUB_OUTPUT" ;;
-            "")     echo "line=all"   >> "$GITHUB_OUTPUT" ;;
+            -net8|-net9|-net10|-net11) LINE="${SUFFIX#-}" ;;
+            "")                        LINE="all" ;;
             *)
               echo "::error::Unknown suffix '$SUFFIX'" >&2
               exit 1 ;;
           esac
+          echo "line=$LINE" >> "$GITHUB_OUTPUT"
           echo "Detected: line=$LINE minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}"
 
       - name: Run tests (sanity check before pushing to nuget.org)
         run: |
-          dotnet restore Configurite.slnx
-          for tfm in net8.0 net9.0 net10.0; do
+          dotnet restore Configurite.slnx --locked-mode
+          for tfm in net8.0 net9.0 net10.0 net11.0; do
             dotnet test tests/Configurite.Tests/Configurite.Tests.csproj \
-              --configuration Release --framework "$tfm"
+              --configuration Release --no-restore --framework "$tfm"
           done
 
       - name: Pack
+        env:
+          LINE: ${{ steps.parse.outputs.line }}
+          MINOR: ${{ steps.parse.outputs.minor }}
+          PATCH: ${{ steps.parse.outputs.patch }}
         run: |
           chmod +x scripts/pack-all.sh
-          scripts/pack-all.sh \
-            --line ${{ steps.parse.outputs.line }} \
-            --minor ${{ steps.parse.outputs.minor }} \
-            --patch ${{ steps.parse.outputs.patch }}
+          scripts/pack-all.sh --line "$LINE" --minor "$MINOR" --patch "$PATCH"
           echo ""
           echo "==> Produced packages:"
           ls -lh out/*.nupkg
 
-      - name: Push to nuget.org
-        # NOTE: We can't use 'if: env.NUGET_API_KEY != ...' because step-level
-        # env is only populated DURING step execution, not at if-evaluation
-        # time. We check the env var with bash inside run: instead.
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::warning::NUGET_API_KEY secret is not set — skipping nuget.org push."
-            echo "::warning::Add it under Settings → Secrets and variables → Actions to enable publishing."
-            exit 0
-          fi
-
-          # Per-package error handling: a single transient failure must not
-          # block the rest. We collect failures and surface them at the end
-          # so the workflow fails visibly instead of silently succeeding.
-          # Paket başına hata yönetimi: bir geçici hata diğerlerini bloklamamalı.
-          # Hatalar toplanır, en sonda gösterilir; sessiz başarı yerine workflow patlar.
-          shopt -s nullglob
-          set +e
-          fails=()
-          total=$(ls out/*.nupkg | wc -l | tr -d ' ')
-          echo "==> Pushing $total packages to nuget.org (timeout 600s, skip-duplicate)..."
-
-          for pkg in out/*.nupkg; do
-            echo ""
-            echo "  ▸ $(basename "$pkg")"
-            dotnet nuget push "$pkg" \
-              --api-key "$NUGET_API_KEY" \
-              --source https://api.nuget.org/v3/index.json \
-              --skip-duplicate \
-              --timeout 600
-            if [ $? -ne 0 ]; then
-              fails+=("$(basename "$pkg")")
-            fi
-          done
-
-          if [ ${#fails[@]} -gt 0 ]; then
-            echo ""
-            echo "::error::Failed to push ${#fails[@]} package(s):"
-            for f in "${fails[@]}"; do
-              echo "::error::  - $f"
-            done
-            exit 1
-          fi
-          echo ""
-          echo "==> All $total packages pushed (or already existed → skip-duplicate)."
-
       - name: Build release notes
         id: notes
+        env:
+          MINOR: ${{ steps.parse.outputs.minor }}
+          PATCH: ${{ steps.parse.outputs.patch }}
+          LINE: ${{ steps.parse.outputs.line }}
+          TAG: ${{ github.ref_name }}
         run: |
-          MINOR="${{ steps.parse.outputs.minor }}"
-          PATCH="${{ steps.parse.outputs.patch }}"
-          LINE="${{ steps.parse.outputs.line }}"
-          TAG="${{ github.ref_name }}"
-
           # Look for a hand-written release-notes file in this priority order:
           #   1. docs/release-notes/<tag>.md          e.g. v8.0.1.md
           #   2. docs/release-notes/v<minor>.<patch>.md   e.g. v0.1.md   (shared template for sync releases)
@@ -155,10 +124,11 @@ jobs:
               if [ "$LINE" = "all" ]; then
                 echo "## Versions"
                 echo ""
-                echo "Synchronous release across all three TFM lines:"
+                echo "Synchronous release across all four TFM lines:"
                 echo "- \`Configurite 8.${MINOR}.${PATCH}\` — \`net8.0\`"
                 echo "- \`Configurite 9.${MINOR}.${PATCH}\` — \`net9.0\`"
                 echo "- \`Configurite 10.${MINOR}.${PATCH}\` — \`net10.0\`"
+                echo "- \`Configurite 11.${MINOR}.${PATCH}\` — \`net11.0\`"
               else
                 MAJOR="${LINE#net}"
                 echo "## Version"
@@ -177,7 +147,15 @@ jobs:
               echo "dotnet tool install -g Configurite.Cli  --version <line>.${MINOR}.${PATCH}"
               echo '```'
               echo ""
-              echo "Where \`<line>\` is \`8\`, \`9\`, or \`10\` matching your target framework."
+              echo "Where \`<line>\` is \`8\`, \`9\`, \`10\`, or \`11\` matching your target framework."
+              echo ""
+              echo "## Verify"
+              echo ""
+              echo "Each package has an SBOM (\`.cdx.json\`) and a signed provenance statement. To check a file downloaded from this page:"
+              echo ""
+              echo '```bash'
+              echo "gh attestation verify <file> --repo ${GITHUB_REPOSITORY}"
+              echo '```'
               echo ""
               echo "## Links"
               echo ""
@@ -190,20 +168,144 @@ jobs:
           echo "==> Effective release notes:"
           cat release-notes.md
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+      - name: Hand the packages over to the next jobs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: Configurite ${{ github.ref_name }}
-          body_path: release-notes.md
-          # Append GitHub's auto-generated "What's Changed" section
-          # (commits + PRs since the previous tag) to the body above.
-          # Conventional commit prefixes (feat:, fix:, perf:, ...) make
-          # this list readable without manual changelog maintenance.
-          generate_release_notes: true
-          append_body: true
-          files: |
+          name: release
+          path: |
             out/*.nupkg
             out/*.snupkg
-          make_latest: true
+            out/*.cdx.json
+            release-notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: publish to nuget.org
+    needs: build
+    runs-on: ubuntu-latest
+    # EN: Required reviewers on this environment are the manual approval before publishing.
+    # TR: Bu ortamdaki zorunlu onaycılar, yayından önceki elle onaydır.
+    environment: nuget
+    permissions:
+      id-token: write     # proves to nuget.org and Sigstore which repository and workflow this is
+      attestations: write # stores the provenance statement in this repository
+    steps:
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 11.0.x
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release
+
+      # EN: Signed statement that these exact files came from this repository, commit and workflow.
+      #     It runs before the push, so nothing reaches nuget.org without one. The signature is
+      #     recorded in the public Sigstore log.
+      # TR: Bu dosyaların tam olarak bu depodan, commit'ten ve iş akışından çıktığını söyleyen
+      #     imzalı belge. Gönderimden önce çalışır; belgesi olmayan paket nuget.org'a gitmez.
+      #     İmza herkese açık Sigstore günlüğüne yazılır.
+      - name: Sign build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            out/*.nupkg
+            out/*.snupkg
+            out/*.cdx.json
+
+      - name: Push to nuget.org
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUGET_USER: ${{ vars.NUGET_USER }}
+          NUGET_TOKEN_URL: https://www.nuget.org/api/v2/token
+        run: |
+          if [ -z "$NUGET_USER" ]; then
+            echo "::warning::The NUGET_USER variable is not set — skipping nuget.org push."
+            echo "::warning::See 'NuGet publishing' in CONTRIBUTING.md to enable it."
+            exit 0
+          fi
+
+          # EN: Trade this job's GitHub identity for a NuGet key that is valid for one hour.
+          # TR: Bu işin GitHub kimliğini, bir saat geçerli bir NuGet anahtarıyla değiştir.
+          id_token=$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fwww.nuget.org" | jq -er '.value')
+          echo "::add-mask::$id_token"
+
+          status=$(curl -sS -o token.json -w '%{http_code}' \
+            -H "Authorization: Bearer $id_token" \
+            -H 'Content-Type: application/json' \
+            --data "$(jq -n --arg user "$NUGET_USER" '{username: $user, tokenType: "ApiKey"}')" \
+            "$NUGET_TOKEN_URL")
+          if [ "$status" != "200" ]; then
+            echo "::error::nuget.org refused the identity (HTTP $status): $(jq -r '.error // empty' token.json 2>/dev/null)"
+            echo "::error::Check that the trusted publishing policy names this repository, release.yml and the nuget environment."
+            exit 1
+          fi
+          api_key=$(jq -er '.apiKey' token.json)
+          echo "::add-mask::$api_key"
+          rm token.json
+
+          # Per-package error handling: a single transient failure must not
+          # block the rest. We collect failures and surface them at the end
+          # so the workflow fails visibly instead of silently succeeding.
+          # Paket başına hata yönetimi: bir geçici hata diğerlerini bloklamamalı.
+          # Hatalar toplanır, en sonda gösterilir; sessiz başarı yerine workflow patlar.
+          shopt -s nullglob
+          set +e
+          fails=()
+          total=$(ls out/*.nupkg | wc -l | tr -d ' ')
+          echo "==> Pushing $total packages to nuget.org (timeout 600s, skip-duplicate)..."
+
+          for pkg in out/*.nupkg; do
+            echo ""
+            echo "  ▸ $(basename "$pkg")"
+            dotnet nuget push "$pkg" \
+              --api-key "$api_key" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate \
+              --timeout 600
+            if [ $? -ne 0 ]; then
+              fails+=("$(basename "$pkg")")
+            fi
+          done
+
+          if [ ${#fails[@]} -gt 0 ]; then
+            echo ""
+            echo "::error::Failed to push ${#fails[@]} package(s):"
+            for f in "${fails[@]}"; do
+              echo "::error::  - $f"
+            done
+            exit 1
+          fi
+          echo ""
+          echo "==> All $total packages pushed (or already existed → skip-duplicate)."
+
+  release:
+    name: GitHub Release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write     # creates the release
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release
+
+      # EN: --generate-notes adds GitHub's "What's Changed" list below our own notes. A re-run
+      #     finds the release already there and only refreshes the files.
+      # TR: --generate-notes, GitHub'ın "What's Changed" listesini kendi notlarımızın altına
+      #     ekler. Yeniden çalıştırmada release zaten vardır, yalnız dosyalar yenilenir.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.nupkg out/*.snupkg out/*.cdx.json --clobber
+          else
+            gh release create "$TAG" out/*.nupkg out/*.snupkg out/*.cdx.json \
+              --verify-tag --latest \
+              --title "Configurite $TAG" \
+              --notes-file release-notes.md --generate-notes
+          fi

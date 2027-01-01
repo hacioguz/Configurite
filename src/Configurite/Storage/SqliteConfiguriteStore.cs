@@ -11,7 +11,12 @@ namespace Configurite.Storage;
 /// </summary>
 public sealed class SqliteConfiguriteStore : IConfiguriteStore
 {
+    // EN: SQLite primary result codes. / TR: SQLite temel sonuç kodları.
+    private const int SqliteReadOnly = 8;
+    private const int SqliteCantOpen = 14;
+
     private readonly string _connectionString;
+    private readonly string _databasePath;
 
     /// <summary>
     /// EN: Creates a store targeting the given SQLite database file.
@@ -21,6 +26,7 @@ public sealed class SqliteConfiguriteStore : IConfiguriteStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
+        _databasePath = databasePath;
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = databasePath,
@@ -33,6 +39,42 @@ public sealed class SqliteConfiguriteStore : IConfiguriteStore
     public void EnsureSchema()
     {
         using var connection = OpenConnection();
+
+        // EN: Nothing is written when the schema is already in place, so an application that only
+        //     reads doesn't need write access to the file.
+        // TR: Şema yerindeyse hiçbir şey yazılmaz; böylece yalnız okuyan uygulamanın dosyaya yazma
+        //     iznine ihtiyacı olmaz.
+        var isCurrent = SchemaInitializer.IsCurrent(connection);
+        if (isCurrent && IsWal(connection))
+        {
+            // EN: Belongs to the connection, not the file, so it's set here too; the pool reuses the connection.
+            // TR: Dosyaya değil bağlantıya aittir, bu yüzden burada da ayarlanır; havuz bağlantıyı yeniden kullanır.
+            SetSynchronousNormal(connection);
+            return;
+        }
+
+        try
+        {
+            CreateOrUpgradeSchema(connection);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteReadOnly or SqliteCantOpen)
+        {
+            // EN: Only the journal mode differs; reading works the same without WAL.
+            // TR: Yalnız günlük modu farklı; WAL olmadan da okuma aynı şekilde çalışır.
+            if (isCurrent)
+            {
+                return;
+            }
+
+            throw new InvalidOperationException(
+                $"The Configurite database '{_databasePath}' is read-only, and its schema is missing or from an older release. " +
+                "Open it once with write access, for example with 'configurite list', then make it read-only again.",
+                ex);
+        }
+    }
+
+    private static void CreateOrUpgradeSchema(SqliteConnection connection)
+    {
         // Apply persistent PRAGMAs once during schema setup. WAL mode survives across
         // connections (it's stored in the database file itself), so subsequent reads/writes
         // benefit without per-connection PRAGMA overhead.
@@ -40,6 +82,7 @@ public sealed class SqliteConfiguriteStore : IConfiguriteStore
         // kalır (veritabanı dosyasında saklanır), sonraki okumalar/yazmalar bağlantı başına
         // PRAGMA overhead'i olmadan yararlanır.
         ApplyPersistentPragmas(connection);
+        SecureDelete.Enable(connection);
         SchemaInitializer.Initialize(connection);
     }
 
@@ -122,11 +165,19 @@ public sealed class SqliteConfiguriteStore : IConfiguriteStore
         ArgumentNullException.ThrowIfNull(value);
 
         using var connection = OpenConnection();
+        SecureDelete.Enable(connection);
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
+        // EN: Global rows have Environment = NULL, which never conflicts on (Key, Environment);
+        //     they are matched through the partial unique index instead.
+        // TR: Global satırlarda Environment NULL'dır ve (Key, Environment) üzerinde hiç çakışmaz;
+        //     bu yüzden kısmi benzersiz indeks üzerinden eşleştirilir.
+        var conflictTarget = environment is null
+            ? "(Key) WHERE Environment IS NULL"
+            : "(Key, Environment)";
+        cmd.CommandText = $"""
             INSERT INTO Configuration (Key, Value, IsEncrypted, Environment, CreatedUtc, UpdatedUtc)
             VALUES ($key, $value, $enc, $env, datetime('now'), datetime('now'))
-            ON CONFLICT(Key, Environment) DO UPDATE SET
+            ON CONFLICT{conflictTarget} DO UPDATE SET
                 Value = excluded.Value,
                 IsEncrypted = excluded.IsEncrypted,
                 UpdatedUtc = datetime('now');
@@ -144,6 +195,7 @@ public sealed class SqliteConfiguriteStore : IConfiguriteStore
         ArgumentException.ThrowIfNullOrEmpty(key);
 
         using var connection = OpenConnection();
+        SecureDelete.Enable(connection);
         using var cmd = connection.CreateCommand();
         cmd.CommandText = environment is null
             ? "DELETE FROM Configuration WHERE Key = $key AND Environment IS NULL;"
@@ -189,27 +241,104 @@ public sealed class SqliteConfiguriteStore : IConfiguriteStore
 
     private SqliteConnection OpenConnection()
     {
-        var connection = new SqliteConnection(_connectionString);
-        connection.Open();
-        return connection;
+        try
+        {
+            return OpenAndProbe(_connectionString);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteReadOnly or SqliteCantOpen && File.Exists(_databasePath))
+        {
+            return OpenImmutable(ex);
+        }
+    }
+
+    /// <summary>
+    /// EN: Opens the database in a folder where SQLite can't create its <c>-wal</c> and <c>-shm</c> files.
+    ///     An immutable connection doesn't need them, but it doesn't see what is in <c>-wal</c> either,
+    ///     so a database with unmerged changes is refused instead of returning old values.
+    ///     Not pooled: an immutable connection never notices that the file has changed.
+    /// TR: SQLite'ın <c>-wal</c> ve <c>-shm</c> dosyalarını oluşturamadığı klasördeki veritabanını açar.
+    ///     Immutable bağlantı bunlara ihtiyaç duymaz, ama <c>-wal</c> içindekini de görmez; bu yüzden
+    ///     birleştirilmemiş değişiklik varsa eski değer döndürmek yerine reddedilir.
+    ///     Havuza konmaz: immutable bağlantı dosyanın değiştiğini hiç fark etmez.
+    /// </summary>
+    private SqliteConnection OpenImmutable(SqliteException cause)
+    {
+        var fullPath = Path.GetFullPath(_databasePath);
+        var wal = new FileInfo(fullPath + "-wal");
+        if (wal.Exists && wal.Length > 0)
+        {
+            throw new InvalidOperationException(
+                $"The Configurite database '{_databasePath}' is read-only, and its latest changes are still in the '-wal' file, " +
+                "which can't be read without write access. Stop the program that writes to the database, or open it once with write access.",
+                cause);
+        }
+
+        return OpenAndProbe(new SqliteConnectionStringBuilder
+        {
+            DataSource = new Uri(fullPath).AbsoluteUri + "?immutable=1",
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+        }.ToString());
+    }
+
+    private static SqliteConnection OpenAndProbe(string connectionString)
+    {
+        var connection = new SqliteConnection(connectionString);
+        try
+        {
+            connection.Open();
+
+            // EN: SQLite reports a file or folder it can't use on the first read, not on open.
+            // TR: SQLite kullanamadığı dosya ya da klasörü açılışta değil, ilk okumada bildirir.
+            using var probe = connection.CreateCommand();
+            probe.CommandText = "PRAGMA schema_version;";
+            probe.ExecuteScalar();
+            return connection;
+        }
+        catch
+        {
+            // EN: SQLite silently opened it read-only. Back in the pool, it would keep refusing writes
+            //     after access is granted.
+            // TR: SQLite bunu sessizce salt okunur açtı. Havuza dönerse, izin verildikten sonra da
+            //     yazmayı reddetmeyi sürdürürdü.
+            SqliteConnection.ClearPool(connection);
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    private static bool IsWal(SqliteConnection connection)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "PRAGMA journal_mode;";
+        return string.Equals(cmd.ExecuteScalar() as string, "wal", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
     /// EN: Applies SQLite PRAGMAs once during schema setup. <c>journal_mode=WAL</c> is persisted
     ///     into the database file itself, so it survives across connections.
-    ///     <c>synchronous=NORMAL</c> is WAL-safe and ~3x faster on writes than FULL — also
-    ///     persisted at the database level.
+    ///     <c>synchronous=NORMAL</c> is WAL-safe and ~3x faster on writes than FULL; it
+    ///     lasts as long as the connection, which the pool keeps.
     /// TR: Şema kurulumunda SQLite PRAGMA'larını bir kez uygular. <c>journal_mode=WAL</c>
     ///     veritabanı dosyasında kalıcıdır; bağlantılar arası kalır.
-    ///     <c>synchronous=NORMAL</c> WAL-güvenli ve FULL'dan ~3x hızlı — veritabanı düzeyinde kalıcı.
+    ///     <c>synchronous=NORMAL</c> WAL-güvenli ve FULL'dan ~3x hızlıdır; havuzun
+    ///     tuttuğu bağlantı boyunca geçerlidir.
     /// </summary>
     private static void ApplyPersistentPragmas(SqliteConnection connection)
     {
+        using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = "PRAGMA journal_mode=WAL;";
+            cmd.ExecuteNonQuery();
+        }
+
+        SetSynchronousNormal(connection);
+    }
+
+    private static void SetSynchronousNormal(SqliteConnection connection)
+    {
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            PRAGMA journal_mode=WAL;
-            PRAGMA synchronous=NORMAL;
-            """;
+        cmd.CommandText = "PRAGMA synchronous=NORMAL;";
         cmd.ExecuteNonQuery();
     }
 }

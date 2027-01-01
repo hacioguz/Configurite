@@ -1,15 +1,18 @@
 using System.Net;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using Configurite.AdminUI;
 using Configurite.Audit;
 using Configurite.Storage;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Configurite.Tests;
 
@@ -37,6 +40,9 @@ public sealed class AdminUITests : IDisposable
                 {
                     svc.AddRouting();
                     svc.AddHttpContextAccessor();
+                    // EN: Keep the token keys in memory; the default writes them to the user's home folder.
+                    // TR: Belirteç anahtarları bellekte kalsın; varsayılan, kullanıcının ev klasörüne yazar.
+                    svc.AddDataProtection().UseEphemeralDataProtectionProvider();
                     svc.AddConfiguriteAdmin(opts =>
                     {
                         opts.DatabasePath = _dbPath;
@@ -50,6 +56,71 @@ public sealed class AdminUITests : IDisposable
                 });
             })
             .Start();
+    }
+
+    // EN: Does what the browser does: open the keys page, then post its token and cookie back.
+    // TR: Tarayıcının yaptığını yapar: anahtarlar sayfasını açar, belirteç ve çerezi geri gönderir.
+    private static async Task<HttpResponseMessage> PostFormAsync(
+        HttpClient client, string path, params (string Name, string Value)[] fields)
+    {
+        using var page = await client.GetAsync(new Uri("/admin/keys", UriKind.Relative));
+        var html = await page.Content.ReadAsStringAsync();
+        var token = Regex.Match(html, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        token.Should().NotBeEmpty();
+
+        using var request = BuildPost(path, [.. fields, ("__RequestVerificationToken", WebUtility.HtmlDecode(token))]);
+        request.Headers.Add("Cookie", page.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+        return await client.SendAsync(request);
+    }
+
+    private static HttpRequestMessage BuildPost(string path, params (string Name, string Value)[] fields)
+        => new(HttpMethod.Post, new Uri(path, UriKind.Relative))
+        {
+            Content = new FormUrlEncodedContent(fields.Select(f => KeyValuePair.Create(f.Name, f.Value))),
+        };
+
+    [Theory]
+    [InlineData("/admin/keys")]
+    [InlineData("/admin/keys/delete")]
+    public async Task Post_WithoutToken_IsRejected_AndChangesNothing(string path)
+    {
+        var store = new SqliteConfiguriteStore(_dbPath);
+        store.EnsureSchema();
+        store.Upsert("Target", "original", false, null);
+
+        using var host = BuildHost();
+        var client = host.GetTestClient();
+
+        using var request = BuildPost(path, ("key", "Target"), ("value", "forged"), ("env", ""));
+        var resp = await client.SendAsync(request);
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        store.TryGet("Target", null, out var entry).Should().BeTrue();
+        entry.Value.Should().Be("original");
+        new SqliteConfiguriteAuditLog(_dbPath).Count().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Post_WithTokenButNoCookie_IsRejected()
+    {
+        using var host = BuildHost();
+        var client = host.GetTestClient();
+        var html = await client.GetStringAsync(new Uri("/admin/keys", UriKind.Relative));
+        var token = Regex.Match(html, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+
+        using var request = BuildPost("/admin/keys", ("key", "X"), ("value", "y"), ("__RequestVerificationToken", token));
+        var resp = await client.SendAsync(request);
+
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task KeysPage_IsNotCached()
+    {
+        using var host = BuildHost();
+        using var resp = await host.GetTestClient().GetAsync(new Uri("/admin/keys", UriKind.Relative));
+
+        resp.Headers.CacheControl!.NoStore.Should().BeTrue();
     }
 
     [Fact]
@@ -74,6 +145,42 @@ public sealed class AdminUITests : IDisposable
         body.Should().Contain(">2<");             // 2 rows seeded
     }
 
+    /// <summary>
+    /// EN: The same setting has to mean the same file for the application and the panel.
+    /// TR: Aynı ayar, uygulama ve panel için aynı dosyayı göstermeli.
+    /// </summary>
+    [Theory]
+    [InlineData("appsettings.db")]
+    [InlineData("data/settings.db")]
+    [InlineData("/var/lib/app/settings.db")]
+    public void DatabasePath_ResolvesLikeTheProvider(string path)
+    {
+        using var services = new ServiceCollection()
+            .AddConfiguriteAdmin(opts => opts.DatabasePath = path)
+            .BuildServiceProvider();
+
+        var panel = services.GetRequiredService<IOptions<AdminUIOptions>>().Value.DatabasePath;
+
+        panel.Should().Be(new ConfiguriteOptions { DatabasePath = path }.ResolveDatabasePath());
+        Path.IsPathRooted(panel).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// EN: The footer names the installed package, without the commit hash.
+    /// TR: Altlık kurulu paketin sürümünü gösterir; commit özeti görünmez.
+    /// </summary>
+    [Fact]
+    public async Task Footer_ShowsPackageVersion()
+    {
+        var version = System.Diagnostics.FileVersionInfo
+            .GetVersionInfo(typeof(AdminUIOptions).Assembly.Location).ProductVersion!.Split('+')[0];
+        using var host = BuildHost();
+
+        var body = await host.GetTestClient().GetStringAsync(new Uri("/admin/", UriKind.Relative));
+
+        body.Should().Contain($"<footer>Configurite Admin · v{version}</footer>");
+    }
+
     [Fact]
     public async Task LangQuery_SwitchesToTurkish()
     {
@@ -93,14 +200,7 @@ public sealed class AdminUITests : IDisposable
         using var host = BuildHost();
         var client = host.GetTestClient();
 
-        var content = new FormUrlEncodedContent(new[]
-        {
-            new KeyValuePair<string, string>("key", "FromUI"),
-            new KeyValuePair<string, string>("value", "v1"),
-            new KeyValuePair<string, string>("env", ""),
-        });
-
-        var resp = await client.PostAsync(new Uri("/admin/keys", UriKind.Relative), content);
+        using var resp = await PostFormAsync(client, "/admin/keys", ("key", "FromUI"), ("value", "v1"), ("env", ""));
         resp.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         var store = new SqliteConfiguriteStore(_dbPath);
@@ -122,13 +222,7 @@ public sealed class AdminUITests : IDisposable
         using var host = BuildHost();
         var client = host.GetTestClient();
 
-        var content = new FormUrlEncodedContent(new[]
-        {
-            new KeyValuePair<string, string>("key", "DeleteMe"),
-            new KeyValuePair<string, string>("env", ""),
-        });
-
-        var resp = await client.PostAsync(new Uri("/admin/keys/delete", UriKind.Relative), content);
+        using var resp = await PostFormAsync(client, "/admin/keys/delete", ("key", "DeleteMe"), ("env", ""));
         resp.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         store.TryGet("DeleteMe", null, out _).Should().BeFalse();
@@ -164,15 +258,8 @@ public sealed class AdminUITests : IDisposable
         using var host = BuildHost(masterKey: "ui-test-key");
         var client = host.GetTestClient();
 
-        var content = new FormUrlEncodedContent(new[]
-        {
-            new KeyValuePair<string, string>("key", "Secret"),
-            new KeyValuePair<string, string>("value", "shh"),
-            new KeyValuePair<string, string>("env", ""),
-            new KeyValuePair<string, string>("encrypt", "1"),
-        });
-
-        var resp = await client.PostAsync(new Uri("/admin/keys", UriKind.Relative), content);
+        using var resp = await PostFormAsync(
+            client, "/admin/keys", ("key", "Secret"), ("value", "shh"), ("env", ""), ("encrypt", "1"));
         resp.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         var hidden = await client.GetStringAsync(new Uri("/admin/keys", UriKind.Relative));
@@ -181,5 +268,29 @@ public sealed class AdminUITests : IDisposable
 
         var revealed = await client.GetStringAsync(new Uri("/admin/keys?reveal=Secret&revealEnv=", UriKind.Relative));
         revealed.Should().Contain(">shh<");
+
+        // EN: One entry for the save, one for the reveal; listing the page hidden adds none.
+        // TR: Biri kayıt, biri gösterme için iki girdi; sayfayı gizli haliyle açmak girdi eklemez.
+        var entries = new SqliteConfiguriteAuditLog(_dbPath).ReadRecent(10);
+        entries.Select(e => e.Operation).Should().Equal("Reveal", "Upsert");
+        entries[0].Key.Should().Be("Secret");
+    }
+
+    [Fact]
+    public async Task Reveal_ValueCopiedFromAnotherKey_IsNotShown()
+    {
+        var store = new SqliteConfiguriteStore(_dbPath);
+        store.EnsureSchema();
+        using (var enc = Configurite.Encryption.ConfiguriteEncryption.CreateEncryptor(store, "panel-key"))
+        {
+            store.Upsert("Public:Banner", enc.Encrypt("top-secret", "Db:Password", null), isEncrypted: true, environment: null);
+        }
+
+        using var host = BuildHost("panel-key");
+        var response = await host.GetTestClient().GetAsync("/admin/keys?reveal=Public:Banner&revealEnv=");
+        var html = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        html.Should().NotContain("top-secret").And.Contain("cannot be verified");
     }
 }

@@ -106,7 +106,7 @@ public sealed class AuditTests : IDisposable
     }
 
     [Fact]
-    public void Schema_V1Database_UpgradesToV2_WithoutDataLoss()
+    public void Schema_V1Database_UpgradesToCurrent_WithoutDataLoss()
     {
         // Simulate a v1 database (no AuditLog table) by creating the legacy schema by hand.
         // v1 veritabanını taklit et (AuditLog yok) — eski şemayı elle oluştur.
@@ -141,6 +141,6 @@ public sealed class AuditTests : IDisposable
         IConfiguriteAuditLog audit = new SqliteConfiguriteAuditLog(_dbPath);
         audit.Count().Should().Be(0);
 
-        store.ReadMetadata("SchemaVersion").Should().Be("2");
+        store.ReadMetadata("SchemaVersion").Should().Be("3");
     }
 }

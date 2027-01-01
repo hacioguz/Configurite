@@ -1,28 +1,30 @@
 - name: Genel bakış
   href: README.md
 - name: Başlangıç
-  href: baslangic.md
+  href: getting-started.md
+- name: Geliştirici kılavuzu
+  href: developer-guide.md
 - name: Şifreleme modeli
-  href: sifreleme.md
+  href: encryption.md
 - name: appsettings.json'dan geçiş
-  href: gecis.md
+  href: migration.md
 - name: Hot reload
   href: hot-reload.md
 - name: Anahtar rotasyonu
-  href: anahtar-rotasyonu.md
+  href: key-rotation.md
 - name: CLI aracı
   href: cli.md
 - name: Yönetim paneli
-  href: yonetim-paneli.md
+  href: admin-ui.md
 - name: Performans
-  href: performans.md
+  href: benchmarks.md
 - name: Güvenlik mimarisi
-  href: guvenlik.md
+  href: security.md
 - name: Gözlemlenebilirlik
-  href: gozlemlenebilirlik.md
+  href: observability.md
 - name: PostgreSQL arka ucu
-  href: postgres-arka-uc.md
+  href: postgres-backend.md
 - name: Sürümleme politikası
-  href: surumleme.md
+  href: versioning.md
 - name: API referansı
-  href: api-referansi.md
+  href: api-reference.md

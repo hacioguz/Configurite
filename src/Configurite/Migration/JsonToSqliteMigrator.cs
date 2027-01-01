@@ -76,7 +76,7 @@ public sealed class JsonToSqliteMigrator : IDisposable
             if (matcher.IsMatch(key))
             {
                 var enc = ResolveEncryptor();
-                _store.Upsert(key, enc.Encrypt(value), isEncrypted: true, environment);
+                _store.Upsert(key, enc.Encrypt(value, key, environment), isEncrypted: true, environment);
                 written++;
                 encrypted++;
             }

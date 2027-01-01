@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 🔐 Security vulnerability
+  - name: 🔐 Security vulnerability / Güvenlik açığı
     url: https://github.com/hacioguz/configurite/security/advisories/new
-    about: Please report security issues privately via GitHub Security Advisories.
-  - name: 📖 Documentation
+    about: Please report security issues privately via GitHub Security Advisories. / Güvenlik açıklarını GitHub Security Advisories üzerinden özel olarak bildirin.
+  - name: 📖 Documentation / Dokümanlar
     url: https://github.com/hacioguz/configurite/tree/main/docs
-    about: Bilingual docs (EN + TR) — README, getting started, security model, benchmarks.
+    about: README, getting started, security model, benchmarks, in English and Turkish. / README, başlangıç, güvenlik modeli ve performans, Türkçe ve İngilizce.

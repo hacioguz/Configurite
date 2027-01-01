@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" role="img" aria-labelledby="t d" lang="tr" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">Ortam değerleri nasıl birleşir</title>
+  <desc id="d">Ortamı olmayan satırlar her yerde geçerlidir. Geçerli ortamın satırı, aynı anahtarın genel değerinin yerine geçer. Diğer ortamların satırları yüklenmez.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="978" height="328" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="25" y="50" width="250" height="136" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="150.0" y="76" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Ortamsız</text>
+  <text x="39" y="106" text-anchor="start" font-size="13" fill="#334155">Mail:Host</text>
+  <text x="261" y="106" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">localhost</text>
+  <text x="39" y="136" text-anchor="start" font-size="13" fill="#334155">Mail:Port</text>
+  <text x="261" y="136" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">25</text>
+  <text x="39" y="166" text-anchor="start" font-size="13" fill="#334155">AppName</text>
+  <text x="261" y="166" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">Demo</text>
+  <rect x="335" y="50" width="250" height="106" rx="8" fill="#f0f9ff" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="460.0" y="76" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Production</text>
+  <text x="349" y="106" text-anchor="start" font-size="13" fill="#334155">Mail:Host</text>
+  <text x="571" y="106" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">smtp.local</text>
+  <text x="349" y="136" text-anchor="start" font-size="13" fill="#334155">Mail:User</text>
+  <text x="571" y="136" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">app</text>
+  <rect x="700" y="50" width="255" height="166" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="827.5" y="76" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Kodunuzun okuduğu</text>
+  <text x="714" y="106" text-anchor="start" font-size="13" fill="#334155">Mail:Host</text>
+  <text x="941" y="106" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">smtp.local</text>
+  <text x="714" y="136" text-anchor="start" font-size="13" fill="#334155">Mail:Port</text>
+  <text x="941" y="136" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">25</text>
+  <text x="714" y="166" text-anchor="start" font-size="13" fill="#334155">Mail:User</text>
+  <text x="941" y="166" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">app</text>
+  <text x="714" y="196" text-anchor="start" font-size="13" fill="#334155">AppName</text>
+  <text x="941" y="196" text-anchor="end" font-size="13" font-weight="600" fill="#0f172a">Demo</text>
+  <text x="305" y="110" text-anchor="middle" font-size="22" font-weight="600" fill="#0f172a">+</text>
+  <path d="M585 110H697" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="335" y="235" width="250" height="60" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="460.0" y="261.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Development</text>
+  <text x="460.0" y="281.0" text-anchor="middle" font-size="13" fill="#334155">Production'da yüklenmez</text>
+  <text x="642" y="98" text-anchor="middle" font-size="13" fill="#334155">birleşir</text>
+</svg>

@@ -14,6 +14,8 @@ namespace Configurite.Benchmarks;
 [MemoryDiagnoser]
 public class EncryptionBenchmarks : IDisposable
 {
+    private const string Key = "ConnectionStrings:Default";
+
     private AesGcmConfigEncryptor _enc = null!;
     private string _ciphertext = null!;
     private byte[] _salt = null!;
@@ -29,24 +31,25 @@ public class EncryptionBenchmarks : IDisposable
         _salt = AesGcmConfigEncryptor.GenerateSalt();
         _enc = new AesGcmConfigEncryptor("benchmark-master-key", _salt);
         _payload = new string('x', PayloadSizeBytes);
-        _ciphertext = _enc.Encrypt(_payload);
+        _ciphertext = _enc.Encrypt(_payload, Key, environment: null);
     }
 
     [GlobalCleanup]
     public void Cleanup() => _enc.Dispose();
 
     [Benchmark]
-    public string Encrypt() => _enc.Encrypt(_payload);
+    public string Encrypt() => _enc.Encrypt(_payload, Key, environment: null);
 
     [Benchmark]
-    public string Decrypt() => _enc.Decrypt(_ciphertext);
+    public string Decrypt() => _enc.Decrypt(_ciphertext, Key, environment: null);
 
-    [Benchmark(Description = "PBKDF2 key derivation (200K iter)")]
+    [Benchmark(Description = "PBKDF2 key derivation (600K iter)")]
     public AesGcmConfigEncryptor DeriveKey()
     {
-        // EN: Construction includes the PBKDF2 cost — this is the one-time price per process.
-        // TR: Constructor PBKDF2 maliyetini içerir — bu süreç başına tek seferlik bedeldir.
+        // EN: The first value derives the key — this is the one-time price per process.
+        // TR: Anahtarı ilk değer türetir — bu süreç başına tek seferlik bedeldir.
         var enc = new AesGcmConfigEncryptor("benchmark-master-key", _salt);
+        enc.Encrypt("x", Key, environment: null);
         enc.Dispose();
         return enc;
     }

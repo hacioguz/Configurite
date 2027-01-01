@@ -1,0 +1,43 @@
+# EN: Weekly update pull requests, each tested by CI before anyone merges it. Security updates
+#     come as soon as GitHub knows about the vulnerability and ignore the rules below.
+#     The .NET 11 SDK that Dependabot needs is taken from global.json.
+# TR: Haftalık güncelleme pull request'leri; birleştirilmeden önce hepsini CI sınar. Güvenlik
+#     güncellemeleri GitHub açığı öğrenir öğrenmez gelir ve aşağıdaki kurallara takılmaz.
+#     Dependabot'un ihtiyaç duyduğu .NET 11 SDK, global.json'dan alınır.
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # EN: A harmful release is usually noticed and pulled within days; give it a week.
+    # TR: Zararlı bir sürüm genelde birkaç günde fark edilip kaldırılır; bir hafta bekle.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      nuget:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # EN: The major version of these follows the target framework (8.x on net8.0 and so on).
+      #     Moving to the next major is done by hand, together with a new .NET version.
+      # TR: Bunların ana sürümü hedef framework'ü izler (net8.0'da 8.x gibi). Bir sonraki ana
+      #     sürüme geçiş, yeni bir .NET sürümüyle birlikte elle yapılır.
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

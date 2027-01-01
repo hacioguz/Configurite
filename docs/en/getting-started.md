@@ -25,14 +25,18 @@ using Configurite;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var dbPath = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
+
 builder.Configuration.AddConfigurite(opts =>
 {
-    opts.DatabasePath    = "appsettings.db";
+    opts.DatabasePath    = dbPath;
     opts.Environment     = builder.Environment.EnvironmentName;
     opts.CreateIfMissing = true;   // create schema on first run
     opts.ReloadOnChange  = true;   // pick up live edits
 });
 ```
+
+Give `DatabasePath` in full, as above. The provider and the admin panel resolve a relative path against the build output folder (`AppContext.BaseDirectory`); the CLI and helper classes such as `ConfiguriteKeyRotator` use the working directory. With `CreateIfMissing` on, a wrong path gives you an empty database instead of an error.
 
 ## 4. Read configuration as usual
 
@@ -59,8 +63,8 @@ app.MapGet("/", (IConfiguration cfg) => new
 See [Migrating from appsettings.json](migration.md). One call replaces all your JSON files:
 
 ```csharp
-using var migrator = new JsonToSqliteMigrator("appsettings.db");
-migrator.MigrateDirectory(AppContext.BaseDirectory, "appsettings", new MigrationOptions
+using var migrator = new JsonToSqliteMigrator(dbPath);
+migrator.MigrateDirectory(builder.Environment.ContentRootPath, "appsettings", new MigrationOptions
 {
     EncryptKeyPatterns = { "ConnectionStrings:*", "*:Password", "*:ApiKey" }
 });

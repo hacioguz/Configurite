@@ -5,10 +5,12 @@
 ```csharp
 using Configurite.Migration;
 
-using var migrator = new JsonToSqliteMigrator("appsettings.db");
+var dbPath = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
+
+using var migrator = new JsonToSqliteMigrator(dbPath);
 
 var result = migrator.MigrateDirectory(
-    AppContext.BaseDirectory,
+    builder.Environment.ContentRootPath,
     baseFileName: "appsettings",
     options: new MigrationOptions
     {
@@ -24,6 +26,10 @@ Console.WriteLine($"{result.FilesProcessed} dosya / {result.KeysWritten} anahtar
 ```
 
 ## Dosya adı kuralları
+
+![Üç appsettings dosyası satırlara dönüşür; ortam dosya adından gelir, desene uyan anahtarlar şifrelenir](../images/migration.tr.svg)
+
+*Ortamı dosya adı, şifrelemeyi desenler belirler.*
 
 | Dosya | Environment sütunu |
 |---|---|
@@ -64,6 +70,6 @@ Varsayılan olarak `Overwrite = true` — geçişin tekrar çalıştırılması 
 ## Önerilen iş akışı
 
 1. Configurite'ı bir feature dalında, geçiş çağrısını `if (!File.Exists(dbPath))` ile koruyarak ekle.
-2. Lokalde bir kez çalıştır; oluşan `appsettings.db`'yi commit'le (sakıncası yok — şifreli sırlar ana anahtar olmadan işe yaramaz).
+2. Lokalde bir kez çalıştır ve oluşan `appsettings.db` dosyasını Git'e koyma. Şifreli değerler ana anahtar olmadan işe yaramaz, ama geri kalan her şey okunur ve eski kopyalar geçmişte kalır. Dosyayı koddan ayrı dağıt.
 3. Eski `appsettings*.json` dosyalarını sil (veya acil rollback için sakla).
-4. `*.db-journal`, `*.db-wal`, `*.db-shm` desenlerini `.gitignore`'a ekle.
+4. Bir sonraki commit'ten önce `*.db`, `*.db-journal`, `*.db-wal`, `*.db-shm` desenlerini `.gitignore`'a ekle.

@@ -1,7 +1,5 @@
 # Anahtar rotasyonu
 
-> `Configurite` 1.1'den itibaren mevcut.
-
 ## Neden rotasyon?
 
 Ana anahtarlar sızar. Uyumluluk rejimleri periyodik rotasyon ister. Yerleşik bir rotator, manuel SQL veya elle yazılmış script'ler olmadan ana anahtarı değiştirmenizi sağlar.
@@ -9,7 +7,7 @@ Ana anahtarlar sızar. Uyumluluk rejimleri periyodik rotasyon ister. Yerleşik b
 ## API
 
 ```csharp
-using var rotator = new ConfiguriteKeyRotator("appsettings.db");
+using var rotator = new ConfiguriteKeyRotator(dbPath);
 var result = rotator.Rotate(oldMasterKey: "eski", newMasterKey: "yeni");
 
 Console.WriteLine($"{result.RowsRotated} satır yeni anahtar altında yeniden şifrelendi.");
@@ -17,13 +15,21 @@ Console.WriteLine($"{result.RowsRotated} satır yeni anahtar altında yeniden ş
 
 ## Atomicity garantisi
 
-Tüm rotasyon tek bir SQLite işleminin (transaction) içinde çalışır:
+Bütün yazmalar tek bir SQLite işleminin (transaction) içinde yapılır:
 
-1. **Okuma fazı** — her `IsEncrypted = 1` satırı eski anahtarla bellekte çözülür.
-2. **Yazma fazı (transaction)** — taze 32-byte salt yazılır, sonra her satır yeni anahtar altında şifreli metinle değiştirilir.
+![Satırlar çözülür, sonra salt ve bütün satırlar tek transaction içinde yeniden yazılır; hata olursa eski anahtara dönülür](../images/key-rotation.tr.svg)
+
+*Bazı satırların yeni, bazılarının eski anahtarda kaldığı bir durum oluşmaz.*
+
+1. **Okuma fazı** — veritabanı yazmaya kilitlenir, her `IsEncrypted = 1` satırı eski anahtarla bellekte çözülür.
+2. **Yazma fazı** — taze 32-byte salt yazılır, sonra her satır yeni anahtar altında şifreli metinle değiştirilir.
 3. **Commit** — yalnızca her satır başarılı olduğunda.
 
 Bir şey başarısız olursa — yanlış eski anahtar, IO hatası, süreç çökmesi — transaction geri alınır ve veritabanı tamamen **eski** anahtarda kalır. Yarı rotasyon durumu yoktur.
+
+İlk satır okunmadan önce yazma kilidi alınır; başka bir sürecin kaydetmekte olduğu değer ya rotasyona girer ya da bekler. Elinde hâlâ **eski** anahtar olan bir süreç ise sonradan onunla yazabilir ve o değeri artık kimse okuyamaz. Devam etmeden önce bu süreçleri durdurun ya da yeniden başlatın.
+
+Rotasyon, eski sürümlerin değerlerini de [satırına bağlı](encryption.md#satırına-bağlıdır) biçime çevirir.
 
 ## Tarif: zamanlanmış rotasyon
 
@@ -39,7 +45,7 @@ public sealed class KeyRotationJob(ILogger<KeyRotationJob> log) : BackgroundServ
                 var oldKey = Environment.GetEnvironmentVariable("CONFIGURITE_OLD_KEY")!;
                 var newKey = Environment.GetEnvironmentVariable("CONFIGURITE_MASTER_KEY")!;
 
-                using var rotator = new ConfiguriteKeyRotator("appsettings.db");
+                using var rotator = new ConfiguriteKeyRotator(dbPath);
                 var result = rotator.Rotate(oldKey, newKey);
 
                 log.LogInformation("{Count} satır rotasyona girdi", result.RowsRotated);
@@ -67,4 +73,4 @@ public sealed class KeyRotationJob(ILogger<KeyRotationJob> log) : BackgroundServ
 
 ## Hot reload ile birleştirme
 
-Provider'ınız `ReloadOnChange = true` ile çalışıyorsa, rotasyon transaction'ı commit edildikten sonra watcher tetiklenir. Provider bir sonraki `Load()`'ta decryptor'ünü **yeni** ana anahtarla yeniden kurar. Rotator çalışmadan önce `ConfiguriteOptions.MasterKey` (veya `CONFIGURITE_MASTER_KEY`) yeni anahtara yönlenmiş olmalı.
+Çalışan uygulama, açılışta kurduğu çözücüyü kullanmaya devam eder. `ReloadOnChange = true` olsa bile rotasyondan sonraki yüklemeler başarısız olur ve uygulama elindeki değerleri sunmayı sürdürür. `ConfiguriteOptions.MasterKey` (veya `CONFIGURITE_MASTER_KEY`) değerini yeni anahtara çevirip uygulamayı yeniden başlatın.

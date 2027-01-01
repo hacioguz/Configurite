@@ -7,6 +7,16 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
 
+    <!--
+      EN: Every package, transitive ones included, is pinned with its content hash in
+          packages.lock.json. CI restores with "locked-mode", so a package that changed
+          upstream stops the build instead of slipping in.
+      TR: Dolaylı olanlar dahil her paket, içerik özetiyle birlikte packages.lock.json'a
+          sabitlenir. CI "locked-mode" ile geri yükler; kaynağında değişen bir paket
+          sessizce içeri girmez, derlemeyi durdurur.
+    -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
     <!-- Common metadata -->
     <Authors>Configurite Contributors</Authors>
     <Company>Configurite</Company>

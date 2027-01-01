@@ -1,6 +1,6 @@
-// EN: Sample ASP.NET 8 Web API. On first run we migrate appsettings*.json to an encrypted
+// EN: Sample ASP.NET Core 10 Web API. On first run we migrate appsettings*.json to an encrypted
 //     SQLite database, then read the entire configuration from that database.
-// TR: Örnek ASP.NET 8 Web API. İlk çalıştırmada appsettings*.json dosyaları şifrelenmiş bir
+// TR: Örnek ASP.NET Core 10 Web API. İlk çalıştırmada appsettings*.json dosyaları şifrelenmiş bir
 //     SQLite veritabanına geçirilir; sonra tüm yapılandırma o veritabanından okunur.
 
 using System.Globalization;
@@ -68,8 +68,7 @@ app.MapGet("/weatherforecast", (IConfiguration cfg) =>
         Random.Shared.Next(-20, 55),
         Summaries.All[Random.Shared.Next(Summaries.All.Length)]));
 })
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+.WithName("GetWeatherForecast");
 
 app.MapConfiguriteAdmin("/configurite-admin");
 

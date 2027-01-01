@@ -50,7 +50,7 @@ public class ProviderBenchmarks
             }
             else
             {
-                encrypted.Upsert($"Section:Secret{i}", enc.Encrypt($"secret-{i}"), true, null);
+                encrypted.Upsert($"Section:Secret{i}", enc.Encrypt($"secret-{i}", $"Section:Secret{i}", environment: null), true, null);
             }
         }
     }

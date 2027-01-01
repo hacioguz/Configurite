@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" role="img" aria-labelledby="t d" lang="en" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">From JSON files to rows</title>
+  <desc id="d">Each appsettings file becomes rows. The file name gives the environment and matching keys are encrypted.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b91c1c"/></marker></defs>
+  <rect x="1" y="1" width="978" height="328" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="20" y="40" width="275" height="65" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="157.5" y="68" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">appsettings.json</text>
+  <text x="157.5" y="88" text-anchor="middle" font-size="13" fill="#334155">environment: global</text>
+  <path d="M295 72L347 140" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="20" y="130" width="275" height="65" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="157.5" y="158" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">appsettings.Development.json</text>
+  <text x="157.5" y="178" text-anchor="middle" font-size="13" fill="#334155">environment: Development</text>
+  <path d="M295 162L347 165" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="20" y="220" width="275" height="65" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="157.5" y="248" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">appsettings.Production.json</text>
+  <text x="157.5" y="268" text-anchor="middle" font-size="13" fill="#334155">environment: Production</text>
+  <path d="M295 252L347 190" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="350" y="115" width="170" height="100" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="435.0" y="152" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Migrator</text>
+  <text x="435.0" y="172" text-anchor="middle" font-size="13" fill="#334155">flattens the keys</text>
+  <text x="435.0" y="190" text-anchor="middle" font-size="13" fill="#334155">encrypts matches</text>
+  <path d="M520 165H577" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="580" y="60" width="375" height="210" rx="8" fill="#ffffff" stroke="#047857" stroke-width="1.5"/>
+  <rect x="580" y="60" width="375" height="38" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="595" y="84" text-anchor="start" font-size="14" font-weight="600" fill="#065f46">Key</text>
+  <text x="770" y="84" text-anchor="start" font-size="14" font-weight="600" fill="#065f46">Environment</text>
+  <text x="880" y="84" text-anchor="start" font-size="14" font-weight="600" fill="#065f46">Value</text>
+  <text x="595" y="126" text-anchor="start" font-size="13" fill="#334155">AppName</text>
+  <text x="770" y="126" text-anchor="start" font-size="13" fill="#334155">NULL</text>
+  <text x="880" y="126" text-anchor="start" font-size="13" fill="#334155">Demo</text>
+  <text x="595" y="164" text-anchor="start" font-size="13" fill="#334155">Auth:Password</text>
+  <text x="770" y="164" text-anchor="start" font-size="13" fill="#334155">NULL</text>
+  <text x="880" y="164" text-anchor="start" font-size="13" fill="#b91c1c">dhO+FT…</text>
+  <text x="595" y="202" text-anchor="start" font-size="13" fill="#334155">Auth:Password</text>
+  <text x="770" y="202" text-anchor="start" font-size="13" fill="#334155">Production</text>
+  <text x="880" y="202" text-anchor="start" font-size="13" fill="#b91c1c">x8Kq2w…</text>
+  <text x="595" y="240" text-anchor="start" font-size="13" fill="#334155">Hosts:0</text>
+  <text x="770" y="240" text-anchor="start" font-size="13" fill="#334155">Development</text>
+  <text x="880" y="240" text-anchor="start" font-size="13" fill="#334155">a.local</text>
+  <text x="767" y="300" text-anchor="middle" font-size="13" fill="#b91c1c">red = encrypted</text>
+</svg>

@@ -76,7 +76,7 @@ internal static class Dispatcher
             COMMANDS
               init     <db>                              Create the schema in <db>.
               migrate  <db> <json-or-dir> [opts]         Migrate appsettings*.json into <db>.
-              rotate   <db> --old <key> --new <key>      Rotate the master key.
+              rotate   <db> --old-file <p> --new-file <p> Rotate the master key.
               get      <db> <key> [--env <name>]         Read a single value (decrypts if needed).
               set      <db> <key> <value> [opts]         Insert or update a value.
               list     <db> [--env <name>] [--reveal]    List rows; --reveal decrypts encrypted values.
@@ -87,7 +87,12 @@ internal static class Dispatcher
             OPTIONS
               --env <name>           Environment scope (Development, Production, …).
               --encrypt <pattern>    (migrate) Glob pattern whose values are encrypted. Repeatable.
-              --master-key <key>     Override CONFIGURITE_MASTER_KEY.
+              --master-key-file <p>  Read the master key from a file, or from standard input with "-".
+                                     Overrides CONFIGURITE_MASTER_KEY.
+              --old-file, --new-file (rotate) Same, for the old and new key. With "-" for both, the
+                                     first line is the old key and the second line the new one.
+              --master-key, --old, --new <key>
+                                     Key on the command line. Visible in the process list; avoid.
               --no-overwrite         (migrate) Preserve existing rows.
               --decrypt              (export) Decrypt and write secrets as plaintext.
               --include-encrypted    (export) Write "(encrypted)" placeholder instead of skipping.
@@ -101,7 +106,7 @@ internal static class Dispatcher
             EXAMPLES
               configurite init ./appsettings.db
               configurite migrate ./appsettings.db ./appsettings.json --encrypt "ConnectionStrings:*"
-              configurite rotate ./appsettings.db --old "$OLD_KEY" --new "$NEW_KEY"
+              configurite rotate ./appsettings.db --old-file ./old.key --new-file ./new.key
               configurite set ./appsettings.db Auth:ApiKey hunter2 --encrypt
               configurite get ./appsettings.db Auth:ApiKey
               configurite list ./appsettings.db --env Development

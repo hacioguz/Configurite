@@ -5,11 +5,11 @@ using FluentAssertions;
 namespace Configurite.Tests;
 
 /// <summary>
-/// EN: Architectural tests for the Postgres backend. Real database round-trips would require
-///     Testcontainers (out of scope here); these tests verify that the package implements
+/// EN: Architectural tests for the Postgres backend. Real database round trips live in
+///     <see cref="PostgresDatabaseTests"/>; these tests verify that the package implements
 ///     <see cref="IConfiguriteStore"/> correctly and that the constructor validates inputs.
-/// TR: Postgres arka ucu için mimari testler. Gerçek veritabanı roundtrip'i Testcontainers
-///     gerektirirdi (kapsam dışı); bu testler paketin <see cref="IConfiguriteStore"/> arayüzünü
+/// TR: Postgres arka ucu için mimari testler. Gerçek veritabanıyla çalışan testler
+///     <see cref="PostgresDatabaseTests"/> içindedir; bu testler paketin <see cref="IConfiguriteStore"/> arayüzünü
 ///     doğru implement ettiğini ve constructor'ın girdileri doğruladığını kontrol eder.
 /// </summary>
 public sealed class PostgresStoreTests

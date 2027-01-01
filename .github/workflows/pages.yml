@@ -10,10 +10,12 @@ on:
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
+# EN: Write access is granted only to the deploy job; the build job, which runs the project's
+#     own code and its packages, cannot publish.
+# TR: Yazma yetkisi yalnız deploy işinde; projenin kodunu ve paketlerini çalıştıran build işi
+#     yayın yapamaz.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -22,8 +24,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read         # configure-pages reads the site settings
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Pages
         # =====================================================================
@@ -43,19 +50,20 @@ jobs:
         # We removed the flag to avoid that misleading error; one-time manual
         # setup is the supported pattern in GitHub's own examples.
         # =====================================================================
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Restore + build
         run: |
-          dotnet restore Configurite.slnx
+          dotnet restore Configurite.slnx --locked-mode
           dotnet build Configurite.slnx --configuration Release --no-restore
 
       - name: Build DocFX site
@@ -64,17 +72,20 @@ jobs:
           scripts/build-docs.sh
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: docs/site/_site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write     # deploy-pages proves which workflow it came from
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

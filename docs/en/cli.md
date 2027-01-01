@@ -1,7 +1,5 @@
 # CLI tool
 
-> Available since `Configurite.Cli` 1.2.
-
 The `configurite` command-line tool wraps every operation a developer needs against a Configurite database — useful for CI scripts, ops runbooks, and ad-hoc inspection.
 
 ## Install
@@ -18,7 +16,7 @@ Run `configurite --help` to see the full reference.
 |---|---|
 | `init <db>` | Create the schema in `<db>`. |
 | `migrate <db> <json-or-dir> [opts]` | Migrate `appsettings*.json` files. |
-| `rotate <db> --old <key> --new <key>` | Atomic master-key rotation. |
+| `rotate <db> --old-file <path> --new-file <path>` | Atomic master-key rotation. |
 | `get <db> <key> [--env <name>]` | Read a single value (decrypts if needed). |
 | `set <db> <key> <value> [opts]` | Insert or update a value. |
 | `list <db> [--env <name>] [--reveal]` | List rows. `--reveal` decrypts encrypted values. |
@@ -31,7 +29,9 @@ Run `configurite --help` to see the full reference.
 | `--env <name>` | get/set/list/delete | Environment scope (`Development`, `Production`, …). |
 | `--encrypt` | set | Encrypts the new value. |
 | `--encrypt <pattern>` | migrate | Glob pattern; matched keys are encrypted. Repeatable. |
-| `--master-key <key>` | any encryption-aware command | Override `CONFIGURITE_MASTER_KEY`. |
+| `--master-key-file <path>` | any encryption-aware command | Read the master key from a file, or from standard input with `-`. Overrides `CONFIGURITE_MASTER_KEY`. |
+| `--old-file <path>`, `--new-file <path>` | rotate | Same, for the old and the new key. |
+| `--master-key`, `--old`, `--new <key>` | as above | Key on the command line. Works, but prints a warning. |
 | `--no-overwrite` | migrate | Preserve existing rows. |
 | `--reveal` | list | Decrypt encrypted values for display. |
 
@@ -64,18 +64,25 @@ configurite list ./appsettings.db
 configurite list ./appsettings.db --env Development --reveal
 
 # Rotate the master key. CI-friendly: one transaction, atomic.
-export OLD_KEY=...; export NEW_KEY=...
-configurite rotate ./appsettings.db --old "$OLD_KEY" --new "$NEW_KEY"
+configurite rotate ./appsettings.db --old-file ./old.key --new-file ./new.key
+
+# Or straight from a password manager: old key on the first line, new key on the second.
+{ pass show configurite/old; pass show configurite/new; } \
+    | configurite rotate ./appsettings.db --old-file - --new-file -
 
 # Remove a stale entry.
 configurite delete ./appsettings.db OldFlag --env Development
 ```
 
+## Keep keys off the command line
+
+Anything typed as an argument is visible to other users through `ps` and stays in the shell history. Pass keys with the `-file` options, the environment variable or the key file instead. The same applies to the value given to `set --encrypt`; for sensitive values prefer `migrate --encrypt` with a file you delete afterwards, or the admin UI.
+
 ## Master-key resolution
 
 The CLI honours the same fallback chain as the library:
 
-1. `--master-key <key>` flag.
+1. `--master-key-file <path>` or `--master-key <key>` option.
 2. `CONFIGURITE_MASTER_KEY` environment variable.
 3. `~/.configurite/master.key` file.
 

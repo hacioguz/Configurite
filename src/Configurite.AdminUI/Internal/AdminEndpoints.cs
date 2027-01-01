@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Configurite.Audit;
 using Configurite.Encryption;
 using Configurite.Storage;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 
 namespace Configurite.AdminUI.Internal;
@@ -39,9 +41,18 @@ internal static class AdminEndpoints
         return Results.Content(HtmlLayout.Render("Dashboard", "", lang, basePath, body.ToString()), "text/html; charset=utf-8");
     }
 
-    public static IResult KeysPage(HttpContext ctx, AdminUIOptions options, string basePath)
+    public static IResult KeysPage(
+        HttpContext ctx, AdminUIOptions options, IAntiforgery antiforgery, IConfiguriteAuditLog audit, string basePath)
     {
         var lang = Localization.Resolve(ctx, options.DefaultLanguage);
+
+        // EN: Also sets the token cookie and marks the response "no-store", which keeps revealed
+        //     values out of the browser cache.
+        // TR: Belirteç çerezini de yazar ve yanıtı "no-store" işaretler; böylece gösterilen değerler
+        //     tarayıcı önbelleğinde kalmaz.
+        var tokens = antiforgery.GetAndStoreTokens(ctx);
+        var tokenField = $"<input type=\"hidden\" name=\"{Enc.Encode(tokens.FormFieldName)}\" value=\"{Enc.Encode(tokens.RequestToken!)}\">";
+
         var store = new SqliteConfiguriteStore(options.DatabasePath);
         store.EnsureSchema();
 
@@ -94,7 +105,7 @@ internal static class AdminEndpoints
 
         // Add-new form
         body.Append("<details style=\"margin:16px 0;\"><summary>+ ").Append(Enc.Encode(Localization.Get("ActionAdd", lang))).Append("</summary>");
-        body.Append("<form method=\"post\" action=\"").Append(Enc.Encode(basePath + "/keys")).Append("\">");
+        body.Append("<form method=\"post\" action=\"").Append(Enc.Encode(basePath + "/keys")).Append("\">").Append(tokenField);
         body.Append("<label>").Append(Enc.Encode(Localization.Get("ColKey", lang))).Append("<input type=\"text\" name=\"key\" required></label>");
         body.Append("<label>").Append(Enc.Encode(Localization.Get("ColValue", lang))).Append("<textarea name=\"value\"></textarea></label>");
         body.Append("<label>").Append(Enc.Encode(Localization.Get("ColEnv", lang)))
@@ -136,7 +147,23 @@ internal static class AdminEndpoints
                                   && string.Equals(revealEnv, entry.Environment ?? "", StringComparison.Ordinal);
                     if (isThisRow && enc is not null)
                     {
-                        body.Append(Enc.Encode(enc.Decrypt(entry.Value)));
+                        string shown;
+                        try
+                        {
+                            shown = enc.Decrypt(entry.Value, entry.Key, entry.Environment);
+                        }
+                        catch (CryptographicException)
+                        {
+                            shown = Localization.Get("CannotVerify", lang);
+                        }
+
+                        // EN: Recorded before the value leaves the server; if this fails, nothing is shown.
+                        // TR: Değer sunucudan çıkmadan kaydedilir; kayıt başarısız olursa değer gösterilmez.
+                        if (options.EnableAuditLog)
+                        {
+                            audit.Record("Reveal", entry.Key, entry.Environment, ctx.User.Identity?.Name);
+                        }
+                        body.Append(Enc.Encode(shown));
                     }
                     else
                     {
@@ -163,7 +190,7 @@ internal static class AdminEndpoints
                 if (entry.IsEncrypted) body.Append("<span class=\"pill enc\">🔒</span>");
                 body.Append("</td>");
                 body.Append("<td><div class=\"row-actions\">");
-                body.Append("<form method=\"post\" action=\"").Append(Enc.Encode(basePath + "/keys/delete")).Append("\" class=\"inline\" onsubmit=\"return confirm('").Append(Enc.Encode(Localization.Get("DeleteConfirm", lang)).Replace("'", "\\'", StringComparison.Ordinal)).Append("');\">");
+                body.Append("<form method=\"post\" action=\"").Append(Enc.Encode(basePath + "/keys/delete")).Append("\" class=\"inline\" onsubmit=\"return confirm('").Append(Enc.Encode(Localization.Get("DeleteConfirm", lang)).Replace("'", "\\'", StringComparison.Ordinal)).Append("');\">").Append(tokenField);
                 body.Append("<input type=\"hidden\" name=\"key\" value=\"").Append(Enc.Encode(entry.Key)).Append("\">");
                 body.Append("<input type=\"hidden\" name=\"env\" value=\"").Append(Enc.Encode(entry.Environment ?? "")).Append("\">");
                 body.Append("<button type=\"submit\" class=\"danger\">").Append(Enc.Encode(Localization.Get("ActionDelete", lang))).Append("</button>");
@@ -198,7 +225,7 @@ internal static class AdminEndpoints
             var s = new SqliteConfiguriteStore(options.DatabasePath);
             s.EnsureSchema();
             using var enc = ConfiguriteEncryption.CreateEncryptor(s, options.MasterKey);
-            writeStore.Upsert(key, enc.Encrypt(value), isEncrypted: true, environment);
+            writeStore.Upsert(key, enc.Encrypt(value, key, environment), isEncrypted: true, environment);
         }
         else
         {

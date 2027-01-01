@@ -9,15 +9,16 @@ title: Configurite
 
 [![CI](https://github.com/hacioguz/configurite/actions/workflows/ci.yml/badge.svg)](https://github.com/hacioguz/configurite/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![.NET 8 / 9 / 10](https://img.shields.io/badge/.NET-8%20%2F%209%20%2F%2010-512BD4)](https://dotnet.microsoft.com/)
+[![.NET 8 / 9 / 10 / 11](https://img.shields.io/badge/.NET-8%20%2F%209%20%2F%2010%20%2F%2011-512BD4)](https://dotnet.microsoft.com/)
 
-## Three packages, one ecosystem
+## Four packages, one ecosystem
 
-| Package | Purpose | Latest |
+| Package | Purpose | Versions |
 |---|---|---|
-| **Configurite** | The configuration provider library. | [`8.4.0` / `9.4.0` / `10.4.0`](https://www.nuget.org/packages/Configurite/) |
-| **Configurite.Cli** | `dotnet configurite` global tool — migrate, rotate, audit, export. | [`8.4.0` / `9.4.0` / `10.4.0`](https://www.nuget.org/packages/Configurite.Cli/) |
-| **Configurite.AdminUI** | Drop-in web admin panel for any ASP.NET Core app. | [`8.4.0` / `9.4.0` / `10.4.0`](https://www.nuget.org/packages/Configurite.AdminUI/) |
+| **Configurite** | The configuration provider library. | [nuget.org](https://www.nuget.org/packages/Configurite/) |
+| **Configurite.Cli** | `configurite` command-line tool — migrate, rotate, audit, export. | [nuget.org](https://www.nuget.org/packages/Configurite.Cli/) |
+| **Configurite.AdminUI** | Drop-in web admin panel for any ASP.NET Core app. | [nuget.org](https://www.nuget.org/packages/Configurite.AdminUI/) |
+| **Configurite.Postgres** | Stores the configuration in PostgreSQL instead of a SQLite file. | [nuget.org](https://www.nuget.org/packages/Configurite.Postgres/) |
 
 ## Read the docs
 
@@ -34,7 +35,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddConfigurite(opts =>
 {
-    opts.DatabasePath   = "appsettings.db";
+    opts.DatabasePath   = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
     opts.Environment    = builder.Environment.EnvironmentName;
     opts.ReloadOnChange = true;
 });

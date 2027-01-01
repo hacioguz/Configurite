@@ -48,48 +48,48 @@ public sealed class ConfiguriteKeyRotator
 
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
+        SecureDelete.Enable(connection);
 
-        var oldSalt = ReadExistingSalt(connection)
+        // EN: Takes the write lock before the first read. Nobody can change a row between reading
+        //     and rewriting it, and the salt always matches the rows that are read.
+        // TR: İlk okumadan önce yazma kilidi alınır. Satır okunduktan sonra yeniden yazılana kadar
+        //     kimse onu değiştiremez; salt da okunan satırlarla her zaman eşleşir.
+        using var transaction = connection.BeginTransaction(deferred: false);
+
+        var oldSalt = ReadExistingSalt(connection, transaction)
             ?? throw new InvalidOperationException(
                 "Database does not have an encryption salt yet — nothing has been encrypted, so there is nothing to rotate.");
 
-        // EN: Snapshot all encrypted rows up-front.
-        // TR: Tüm şifreli satırları önce belleğe al.
-        var encryptedRows = ReadEncryptedRows(connection);
+        var encryptedRows = ReadEncryptedRows(connection, transaction);
 
         if (encryptedRows.Count == 0)
         {
             // EN: Nothing to rotate; we still update the salt so the next encrypt uses the new key cleanly.
             // TR: Rotasyon edilecek bir şey yok; bir sonraki şifrelemenin temiz başlaması için yine de salt'ı yenileriz.
-            using var emptyTx = connection.BeginTransaction();
             var freshSalt = AesGcmConfigEncryptor.GenerateSalt();
-            WriteSalt(connection, emptyTx, freshSalt);
-            emptyTx.Commit();
+            WriteSalt(connection, transaction, freshSalt);
+            transaction.Commit();
             return new KeyRotationResult(RowsRotated: 0);
         }
 
         using var oldEncryptor = new AesGcmConfigEncryptor(oldMasterKey, oldSalt);
 
-        // EN: Decrypt outside the write transaction — a failure here is recoverable and never touches the DB.
-        // TR: Yazma işleminin dışında çöz — buradaki hata kurtarılabilir ve DB'ye dokunmaz.
-        var plaintexts = new List<(long Id, string Plaintext)>(encryptedRows.Count);
-        foreach (var (id, ciphertext) in encryptedRows)
+        // EN: Everything is decrypted before the first write; a wrong key changes nothing.
+        // TR: İlk yazmadan önce hepsi çözülür; yanlış anahtar hiçbir şeyi değiştirmez.
+        var plaintexts = new List<(EncryptedRow Row, string Plaintext)>(encryptedRows.Count);
+        foreach (var row in encryptedRows)
         {
-            plaintexts.Add((id, oldEncryptor.Decrypt(ciphertext)));
+            plaintexts.Add((row, oldEncryptor.Decrypt(row.Ciphertext, row.Key, row.Environment)));
         }
-
-        // EN: Now write everything atomically.
-        // TR: Şimdi her şeyi atomik olarak yaz.
-        using var transaction = connection.BeginTransaction();
 
         var newSalt = AesGcmConfigEncryptor.GenerateSalt();
         WriteSalt(connection, transaction, newSalt);
 
         using var newEncryptor = new AesGcmConfigEncryptor(newMasterKey, newSalt);
 
-        foreach (var (id, plaintext) in plaintexts)
+        foreach (var (row, plaintext) in plaintexts)
         {
-            UpdateRowValue(connection, transaction, id, newEncryptor.Encrypt(plaintext));
+            UpdateRowValue(connection, transaction, row.Id, newEncryptor.Encrypt(plaintext, row.Key, row.Environment));
         }
 
         transaction.Commit();
@@ -97,9 +97,10 @@ public sealed class ConfiguriteKeyRotator
         return new KeyRotationResult(RowsRotated: plaintexts.Count);
     }
 
-    private static byte[]? ReadExistingSalt(SqliteConnection connection)
+    private static byte[]? ReadExistingSalt(SqliteConnection connection, SqliteTransaction transaction)
     {
         using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
         cmd.CommandText = "SELECT Value FROM Metadata WHERE Key = $key;";
         cmd.Parameters.AddWithValue("$key", EncryptionMetadata.SaltMetadataKey);
         var result = cmd.ExecuteScalar();
@@ -110,15 +111,20 @@ public sealed class ConfiguriteKeyRotator
         return Convert.FromBase64String((string)result);
     }
 
-    private static List<(long Id, string Ciphertext)> ReadEncryptedRows(SqliteConnection connection)
+    private static List<EncryptedRow> ReadEncryptedRows(SqliteConnection connection, SqliteTransaction transaction)
     {
-        var rows = new List<(long, string)>();
+        var rows = new List<EncryptedRow>();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, Value FROM Configuration WHERE IsEncrypted = 1;";
+        cmd.Transaction = transaction;
+        cmd.CommandText = "SELECT Id, Key, Environment, Value FROM Configuration WHERE IsEncrypted = 1;";
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            rows.Add((reader.GetInt64(0), reader.GetString(1)));
+            rows.Add(new EncryptedRow(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.GetString(3)));
         }
         return rows;
     }
@@ -149,6 +155,8 @@ public sealed class ConfiguriteKeyRotator
         cmd.Parameters.AddWithValue("$value", newCiphertext);
         cmd.ExecuteNonQuery();
     }
+
+    private readonly record struct EncryptedRow(long Id, string Key, string? Environment, string Ciphertext);
 }
 
 /// <summary>

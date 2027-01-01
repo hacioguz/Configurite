@@ -1,7 +1,5 @@
 # Key rotation
 
-> Available since `Configurite` 1.1.
-
 ## Why rotate?
 
 Master keys leak. Compliance regimes demand periodic rotation. A built-in rotator lets you swap the master key without manual SQL or hand-rolled scripts.
@@ -9,7 +7,7 @@ Master keys leak. Compliance regimes demand periodic rotation. A built-in rotato
 ## API
 
 ```csharp
-using var rotator = new ConfiguriteKeyRotator("appsettings.db");
+using var rotator = new ConfiguriteKeyRotator(dbPath);
 var result = rotator.Rotate(oldMasterKey: "old", newMasterKey: "new");
 
 Console.WriteLine($"{result.RowsRotated} rows re-encrypted under the new key.");
@@ -17,13 +15,21 @@ Console.WriteLine($"{result.RowsRotated} rows re-encrypted under the new key.");
 
 ## Atomicity guarantee
 
-The whole rotation runs inside a single SQLite transaction:
+All writes happen inside a single SQLite transaction:
 
-1. **Read phase** — every `IsEncrypted = 1` row is decrypted with the old key into memory.
-2. **Write phase (transaction)** — a fresh 32-byte salt is written, then every row is replaced with ciphertext under the new key.
+![Rows are decrypted, then the salt and every row are rewritten in one transaction; an error rolls back to the old key](../images/key-rotation.en.svg)
+
+*There is no state in which some rows use the new key and some the old one.*
+
+1. **Read phase** — the database is locked for writing, and every `IsEncrypted = 1` row is decrypted with the old key into memory.
+2. **Write phase** — a fresh 32-byte salt is written, then every row is replaced with ciphertext under the new key.
 3. **Commit** — only after every row succeeds.
 
 If anything fails — wrong old key, IO error, process crash — the transaction is rolled back and the database stays fully on the **old** key. There is no half-rotated state.
+
+The write lock is taken before the first row is read, so a value another process is saving is either rotated too or has to wait. A process that still holds the **old** key can write with it afterwards, and nobody can read that value any more. Restart or stop such processes before you go on.
+
+Rotation also converts values from older releases to the format that is [bound to its row](encryption.md#bound-to-its-row).
 
 ## Recipe: scheduled rotation
 
@@ -39,7 +45,7 @@ public sealed class KeyRotationJob(ILogger<KeyRotationJob> log) : BackgroundServ
                 var oldKey = Environment.GetEnvironmentVariable("CONFIGURITE_OLD_KEY")!;
                 var newKey = Environment.GetEnvironmentVariable("CONFIGURITE_MASTER_KEY")!;
 
-                using var rotator = new ConfiguriteKeyRotator("appsettings.db");
+                using var rotator = new ConfiguriteKeyRotator(dbPath);
                 var result = rotator.Rotate(oldKey, newKey);
 
                 log.LogInformation("Rotated {Count} rows", result.RowsRotated);
@@ -67,4 +73,4 @@ public sealed class KeyRotationJob(ILogger<KeyRotationJob> log) : BackgroundServ
 
 ## Combining with hot reload
 
-If your provider runs with `ReloadOnChange = true`, the watcher will fire after the rotation transaction commits. The provider rebuilds its decryptor with the **new** master key on the next `Load()`. Make sure `ConfiguriteOptions.MasterKey` (or `CONFIGURITE_MASTER_KEY`) points at the new key before the rotator runs.
+A running application keeps the decryptor it built at start-up. After a rotation its reloads fail and it goes on serving the values it already has, even with `ReloadOnChange = true`. Point `ConfiguriteOptions.MasterKey` (or `CONFIGURITE_MASTER_KEY`) at the new key and restart the application.

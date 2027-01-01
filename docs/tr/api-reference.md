@@ -20,7 +20,9 @@ IConfigurationBuilder AddConfigurite(this IConfigurationBuilder builder, Action<
 | `CreateIfMissing` | `true` | Yoksa dosyayı + şemayı oluşturur. |
 | `Optional` | `false` | Dosya yok ve `CreateIfMissing = false` ise hata yerine boş döndür. |
 | `MasterKey` | `null` | En yüksek öncelikli ana anahtar kaynağı. |
-| `ReloadOnChange` | `false` | `FileSystemWatcher` ile hot reload'u etkinleştir. |
+| `RequireEncryptedKeys` | boş | Şifreli olması zorunlu anahtarların glob desenleri; biri düz metinse yükleme başarısız olur. |
+| `RejectUnboundValues` | `false` | Satırına bağlı olmayan eski biçimdeki değerleri reddeder. `rotate` sonrasında açın. |
+| `ReloadOnChange` | `false` | Hot reload'u etkinleştir (dosya sistemi olayları ve saniyelik kontrol). |
 
 ### `SqliteConfigurationProvider`
 
@@ -30,7 +32,7 @@ IConfigurationBuilder AddConfigurite(this IConfigurationBuilder builder, Action<
 
 `IConfigurationSource`. `ConfiguriteOptions Options { get; set; }` taşır.
 
-## `Configurite.Storage` namespace *(8.3 / 9.3 / 10.3'ten itibaren)*
+## `Configurite.Storage` namespace
 
 ### `IConfiguriteStore`
 
@@ -56,7 +58,7 @@ void WriteMetadata(string key, string value);
 public readonly record struct ConfigEntry(string Value, bool IsEncrypted, string? Environment);
 ```
 
-`IsEncrypted = false` ise `Value` düz metindir, true ise base64 şifreli yüktür.
+`IsEncrypted = false` ise `Value` düz metindir, true ise şifreli yüktür (`v2:` + base64).
 
 ## `Configurite.Encryption` namespace
 
@@ -65,13 +67,18 @@ public readonly record struct ConfigEntry(string Value, bool IsEncrypted, string
 ```csharp
 string Encrypt(string plaintext);
 string Decrypt(string ciphertext);
+
+string Encrypt(string plaintext, string key, string? environment);
+string Decrypt(string ciphertext, string key, string? environment);
 ```
+
+`key` ve `environment` alan metotları kullanın: değer yalnız o satır için çözülür, eski sürümlerin değerleri de okunur. Kısa olan ikisi eski, bağlı olmayan biçimle çalışır. Yeni metotları yazmayan özel bir uygulama `NotSupportedException` fırlatır.
 
 ### `AesGcmConfigEncryptor`
 
-`IConfigEncryptor, IDisposable`. Constructor: `(string masterKey, byte[] salt)`. Static helper: `GenerateSalt()` 32 rastgele byte döndürür.
+`IConfigEncryptor, IDisposable`. Constructor: `(string masterKey, byte[] salt)`. Static helper: `GenerateSalt()` 32 rastgele byte döndürür; `IsBound(string ciphertext)` değerin satırına bağlı olup olmadığını söyler. Veri anahtarı ilk kullanımda türetilir.
 
-### `ConfiguriteEncryption` *(8.3 / 9.3 / 10.3'ten itibaren)*
+### `ConfiguriteEncryption`
 
 ```csharp
 static AesGcmConfigEncryptor  CreateEncryptor(IConfiguriteStore store, string? explicitMasterKey = null);
@@ -80,14 +87,14 @@ static AesGcmConfigEncryptor? TryCreateEncryptor(IConfiguriteStore store, string
 
 Üst seviye yardımcı: ana anahtarı çözer (açık → env var → anahtar dosyası), DB başına saltı okur/oluşturur ve hazır bir `AesGcmConfigEncryptor` döndürür. `Create` anahtar yoksa hata fırlatır; `Try` `null` döner.
 
-### `ConfiguriteKeyRotator` *(1.1'den itibaren)*
+### `ConfiguriteKeyRotator`
 
 ```csharp
 ConfiguriteKeyRotator(string databasePath);
 KeyRotationResult Rotate(string oldMasterKey, string newMasterKey);
 ```
 
-Atomik — bkz. [Anahtar rotasyonu](anahtar-rotasyonu.md). `KeyRotationResult(int RowsRotated)` döner.
+Atomik — bkz. [Anahtar rotasyonu](key-rotation.md). `KeyRotationResult(int RowsRotated)` döner.
 
 ### `MasterKeyResolver`
 
@@ -126,7 +133,7 @@ MigrationResult MigrateDirectory(string directory, string baseFileName = "appset
 record MigrationResult(int FilesProcessed, int KeysWritten, int KeysEncrypted, int KeysSkipped);
 ```
 
-## SQLite şeması (Configurite 1.0)
+## SQLite şeması
 
 ```sql
 CREATE TABLE Configuration (
@@ -141,6 +148,9 @@ CREATE TABLE Configuration (
 );
 
 CREATE INDEX IX_Configuration_Environment ON Configuration(Environment);
+
+-- Global anahtar başına tek satır (şema v3)
+CREATE UNIQUE INDEX UX_Configuration_GlobalKey ON Configuration(Key) WHERE Environment IS NULL;
 
 CREATE TABLE Metadata (
     Key   TEXT PRIMARY KEY,

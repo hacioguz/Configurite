@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Configurite.Diagnostics;
 using Configurite.Encryption;
 using Configurite.Internal;
+using Configurite.Migration;
 using Configurite.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -147,6 +148,7 @@ public sealed class SqliteConfigurationProvider : ConfigurationProvider, IDispos
 
         var entries = _store.ReadAll(_options.Environment);
         var data = new Dictionary<string, string?>(entries.Count, StringComparer.OrdinalIgnoreCase);
+        var mustBeEncrypted = new KeyPatternMatcher(_options.RequireEncryptedKeys);
         var decrypted = 0;
 
         foreach (var (key, entry) in entries)
@@ -159,8 +161,21 @@ public sealed class SqliteConfigurationProvider : ConfigurationProvider, IDispos
                         $"Set ConfiguriteOptions.MasterKey, environment variable {MasterKeyResolver.EnvironmentVariableName}, " +
                         $"or place a key at {MasterKeyResolver.DefaultKeyFilePath()}.");
 
-                data[key] = enc.Decrypt(entry.Value);
+                if (_options.RejectUnboundValues && !AesGcmConfigEncryptor.IsBound(entry.Value))
+                {
+                    throw new InvalidOperationException(
+                        $"The encrypted value of '{key}' is in the older format that is not bound to its key, and " +
+                        $"{nameof(ConfiguriteOptions.RejectUnboundValues)} is on. Run 'configurite rotate' to convert it.");
+                }
+
+                data[key] = enc.Decrypt(entry.Value, key, entry.Environment);
                 decrypted++;
+            }
+            else if (mustBeEncrypted.IsMatch(key))
+            {
+                throw new InvalidOperationException(
+                    $"Configuration key '{key}' matches {nameof(ConfiguriteOptions.RequireEncryptedKeys)} but is stored in plain text. " +
+                    "Encrypt it with 'configurite set --encrypt', and check who changed it if it used to be encrypted.");
             }
             else
             {

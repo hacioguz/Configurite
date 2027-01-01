@@ -135,4 +135,20 @@ public sealed class SqliteToJsonExporterTests : IDisposable
         doc.RootElement.GetProperty("AppName").GetString().Should().Be("Demo");
         doc.RootElement.GetProperty("Secret").GetString().Should().Be("shh");
     }
+
+    [Theory]
+    [InlineData("x/../../escaped")]
+    [InlineData("x\\..\\..\\escaped")]
+    public void ExportPerEnvironment_EnvironmentWithPathSeparator_IsRefused_AndWritesNothing(string environment)
+    {
+        SeedPlain();
+        new SqliteConfiguriteStore(_dbPath).Upsert("K", "v", false, environment);
+        var output = Path.Combine(_dir, "nested", "out");
+
+        using var exporter = new SqliteToJsonExporter(_dbPath);
+        var act = () => exporter.ExportPerEnvironment(output);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*escaped*");
+        Directory.EnumerateFiles(_dir, "*.json", SearchOption.AllDirectories).Should().BeEmpty();
+    }
 }

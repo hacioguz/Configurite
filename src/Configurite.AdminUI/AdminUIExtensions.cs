@@ -1,6 +1,7 @@
 using Configurite.AdminUI.Internal;
 using Configurite.Audit;
 using Configurite.Storage;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -31,6 +32,19 @@ public static class AdminUIExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         services.Configure(configure);
+
+        // EN: The provider resolves relative paths against the application folder, SQLite against the
+        //     working directory. Left alone, the panel could edit a file the application never reads.
+        // TR: Sağlayıcı göreli yolu uygulama klasörüne, SQLite ise çalışılan klasöre göre çözer. Böyle
+        //     bırakılırsa panel, uygulamanın hiç okumadığı bir dosyayı düzenleyebilir.
+        services.PostConfigure<AdminUIOptions>(
+            opts => opts.DatabasePath = Path.Combine(AppContext.BaseDirectory, opts.DatabasePath));
+
+        // EN: The admin forms carry an antiforgery token. Calling this twice is harmless, so apps that
+        //     already configure antiforgery keep their own options.
+        // TR: Yönetim formları antiforgery belirteci taşır. İki kez çağrılması sorun çıkarmaz;
+        //     antiforgery'yi zaten yapılandıran uygulamalar kendi ayarlarını korur.
+        services.AddAntiforgery();
 
         services.AddSingleton<IConfiguriteAuditLog>(sp =>
         {
@@ -72,11 +86,15 @@ public static class AdminUIExtensions
         var trimmed = prefix.TrimEnd('/');
         var group = endpoints.MapGroup(trimmed);
 
+        // EN: Registered on the group so a write endpoint added later is protected by default.
+        // TR: Gruba eklenir; böylece sonradan gelecek yazma uçları da kendiliğinden korunur.
+        group.AddEndpointFilter(RejectForgedWritesAsync);
+
         group.MapGet("/", (HttpContext ctx, IOptions<AdminUIOptions> opts) =>
             AdminEndpoints.Dashboard(ctx, opts.Value, trimmed));
 
-        group.MapGet("/keys", (HttpContext ctx, IOptions<AdminUIOptions> opts) =>
-            AdminEndpoints.KeysPage(ctx, opts.Value, trimmed));
+        group.MapGet("/keys", (HttpContext ctx, IOptions<AdminUIOptions> opts, IAntiforgery antiforgery, IConfiguriteAuditLog audit) =>
+            AdminEndpoints.KeysPage(ctx, opts.Value, antiforgery, audit, trimmed));
 
         group.MapPost("/keys", (HttpContext ctx, IOptions<AdminUIOptions> opts, AdminWriteStore writer) =>
             AdminEndpoints.UpsertKey(ctx, opts.Value, writer.Store, trimmed));
@@ -88,6 +106,36 @@ public static class AdminUIExtensions
             AdminEndpoints.AuditPage(ctx, opts.Value, trimmed));
 
         return group;
+    }
+
+    /// <summary>
+    /// EN: Answers 400 to any state-changing request without a valid antiforgery token, so another
+    ///     site cannot submit the admin forms through a signed-in administrator's browser (CSRF).
+    /// TR: Geçerli antiforgery belirteci taşımayan her yazma isteğine 400 döner; başka bir site,
+    ///     oturumu açık yöneticinin tarayıcısı üzerinden yönetim formlarını gönderemez (CSRF).
+    /// </summary>
+    private static async ValueTask<object?> RejectForgedWritesAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var http = context.HttpContext;
+        var method = http.Request.Method;
+
+        if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method))
+        {
+            var antiforgery = http.RequestServices.GetRequiredService<IAntiforgery>();
+            if (!await antiforgery.IsRequestValidAsync(http).ConfigureAwait(false))
+            {
+                var opts = http.RequestServices.GetRequiredService<IOptions<AdminUIOptions>>().Value;
+                var lang = Localization.Resolve(http, opts.DefaultLanguage);
+                return Results.Text(
+                    Localization.Get("InvalidToken", lang),
+                    "text/plain; charset=utf-8",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+        }
+
+        return await next(context).ConfigureAwait(false);
     }
 
     private static string? CurrentUser(IServiceProvider sp)

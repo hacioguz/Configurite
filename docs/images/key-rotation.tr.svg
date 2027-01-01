@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" role="img" aria-labelledby="t d" lang="tr" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">Anahtar rotasyonu ya hep ya hiçtir</title>
+  <desc id="d">Değerler eski anahtarla çözülür, sonra salt ve bütün satırlar tek transaction içinde yeniden yazılır. Hata olursa her şey eski anahtara döner.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b91c1c"/></marker></defs>
+  <rect x="1" y="1" width="978" height="328" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="25" y="85" width="190" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="120.0" y="121" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Bütün satırları çöz</text>
+  <text x="120.0" y="141" text-anchor="middle" font-size="13" fill="#334155">eski anahtarla, bellekte</text>
+  <rect x="265" y="35" width="430" height="170" rx="10" fill="#f0f9ff" stroke="#0369a1" stroke-width="2" stroke-dasharray="8 5"/>
+  <text x="480.0" y="60" text-anchor="middle" font-size="14" font-weight="600" fill="#0369a1">Tek transaction</text>
+  <rect x="285" y="85" width="170" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="370.0" y="121" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Yeni salt</text>
+  <text x="370.0" y="141" text-anchor="middle" font-size="13" fill="#334155">32 rastgele bayt</text>
+  <rect x="505" y="85" width="170" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="590.0" y="121" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Yeniden şifrele</text>
+  <text x="590.0" y="141" text-anchor="middle" font-size="13" fill="#334155">her satır yeniden</text>
+  <rect x="760" y="85" width="195" height="80" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="857.5" y="121" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Yeni anahtar geçerli</text>
+  <text x="857.5" y="141" text-anchor="middle" font-size="13" fill="#334155">commit sonrası</text>
+  <path d="M215 125H282" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M455 125H502" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M675 125H757" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="350" y="250" width="260" height="60" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="480.0" y="276" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Eski anahtar geçerli kalır</text>
+  <text x="480.0" y="296" text-anchor="middle" font-size="13" fill="#334155">veritabanı değişmez</text>
+  <path d="M480 205V247" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#r)"/>
+  <text x="495" y="232" text-anchor="start" font-size="13" fill="#b91c1c">hata olursa: rollback</text>
+</svg>

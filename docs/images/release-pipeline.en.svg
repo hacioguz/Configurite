@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 290" role="img" aria-labelledby="t d" lang="en" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">How a release is published</title>
+  <desc id="d">A tag starts the build, which can only read and writes an SBOM for each package. A person approves, the publish job signs the provenance statement and gets a one-hour NuGet key, then the GitHub Release is created.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b91c1c"/></marker></defs>
+  <rect x="1" y="1" width="978" height="288" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="20" y="90" width="120" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="80.0" y="126" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Tag</text>
+  <text x="80.0" y="146" text-anchor="middle" font-size="13" fill="#334155">v8.5.0</text>
+  <rect x="190" y="80" width="170" height="100" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="275.0" y="109" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Test and pack</text>
+  <text x="275.0" y="129" text-anchor="middle" font-size="13" fill="#334155">locked packages</text>
+  <text x="275.0" y="147" text-anchor="middle" font-size="13" fill="#334155">writes the SBOMs</text>
+  <text x="275.0" y="165" text-anchor="middle" font-size="13" fill="#334155">can only read</text>
+  <rect x="410" y="80" width="150" height="100" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="485.0" y="117" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Approval</text>
+  <text x="485.0" y="137" text-anchor="middle" font-size="13" fill="#334155">a person decides</text>
+  <text x="485.0" y="155" text-anchor="middle" font-size="13" fill="#334155">environment: nuget</text>
+  <rect x="610" y="80" width="160" height="100" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="690.0" y="109" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Publish</text>
+  <text x="690.0" y="129" text-anchor="middle" font-size="13" fill="#334155">signs provenance</text>
+  <text x="690.0" y="147" text-anchor="middle" font-size="13" fill="#334155">key lasts one hour</text>
+  <text x="690.0" y="165" text-anchor="middle" font-size="13" fill="#334155">no stored secret</text>
+  <rect x="820" y="40" width="140" height="70" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="890.0" y="71" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">nuget.org</text>
+  <text x="890.0" y="91" text-anchor="middle" font-size="13" fill="#334155">16 packages</text>
+  <rect x="820" y="160" width="140" height="70" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="890.0" y="191" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">GitHub Release</text>
+  <text x="890.0" y="211" text-anchor="middle" font-size="13" fill="#334155">packages, SBOMs</text>
+  <path d="M140 130H187" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M360 130H407" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M560 130H607" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M770 115L817 80" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M770 145L817 190" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+</svg>

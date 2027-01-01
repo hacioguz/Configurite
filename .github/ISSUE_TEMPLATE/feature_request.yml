@@ -1,22 +1,28 @@
-name: Feature request
-description: Suggest a new feature or enhancement.
+name: Feature request / Özellik isteği
+description: Suggest a new feature or enhancement. / Yeni bir özellik veya iyileştirme önerin.
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: What's the problem you're trying to solve?
-      description: Describe the use case, not the solution.
+      label: What's the problem you're trying to solve? / Hangi sorunu çözmek istiyorsunuz?
+      description: |
+        Describe the use case, not the solution.
+
+        Çözümü değil, ihtiyacı anlatın.
     validations:
       required: true
 
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution (optional)
-      description: API sketch, command-line shape, UI screenshot — whatever helps.
+      label: Proposed solution (optional) / Önerilen çözüm (isteğe bağlı)
+      description: |
+        API sketch, command-line shape, UI screenshot — whatever helps.
+
+        API taslağı, komut satırı örneği, ekran görüntüsü; ne yardımcı olacaksa.
 
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered (optional)
+      label: Alternatives considered (optional) / Düşünülen diğer yollar (isteğe bağlı)

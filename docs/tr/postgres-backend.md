@@ -1,8 +1,6 @@
 # PostgreSQL arka ucu
 
-> `Configurite.Postgres` 8.5 / 9.5 / 10.5'ten itibaren mevcut.
-
-SQLite'ın host başına dosya modeli sığmadığında (çok-instance servisler, Kubernetes, merkezî yönetim) PostgreSQL'e geçin. Aynı `IConfiguriteStore` API'si; aynı şifreleme, denetim günlüğü, yönetim paneli uyumluluğu.
+SQLite'ın host başına dosya modeli sığmadığında (çok-instance servisler, Kubernetes, merkezî yönetim) PostgreSQL'e geçin. Aynı `IConfiguriteStore` API'si; aynı şifreleme. CLI ve yönetim paneli şimdilik yalnız SQLite ile çalışır.
 
 ## Kurulum
 
@@ -33,12 +31,42 @@ store.TryGet("AppName", null, out var entry);
 ```sql
 CREATE SCHEMA IF NOT EXISTS configurite;
 
-CREATE TABLE configurite.configuration (...);
-CREATE TABLE configurite.metadata (...);
-CREATE TABLE configurite.audit_log (...);
+CREATE TABLE configurite.configuration (
+    id           BIGSERIAL    PRIMARY KEY,
+    key          TEXT         NOT NULL,
+    value        TEXT         NOT NULL,
+    is_encrypted BOOLEAN      NOT NULL DEFAULT FALSE,
+    environment  TEXT,
+    created_utc  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_utc  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UNIQUE (key, environment)
+);
+
+CREATE INDEX ix_configuration_environment ON configurite.configuration (environment);
+
+-- Global anahtar başına tek satır (şema v3)
+CREATE UNIQUE INDEX ux_configuration_global_key ON configurite.configuration (key) WHERE environment IS NULL;
+
+CREATE TABLE configurite.metadata (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE configurite.audit_log (
+    id          BIGSERIAL   PRIMARY KEY,
+    operation   TEXT        NOT NULL,
+    key         TEXT,
+    environment TEXT,
+    "user"      TEXT,
+    timestamp   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ix_audit_log_timestamp ON configurite.audit_log (timestamp);
 ```
 
 Şema SQLite'ı yansıtır: aynı sütun adları (PG kurallarına uymak için snake-case), aynı semantik, ortam-override davranışı için aynı `UNIQUE(key, environment)`.
+
+Kısmi indeks global anahtarlar içindir, çünkü `environment` NULL olduğunda `UNIQUE(key, environment)` devreye girmez. `EnsureSchema()` bu indeksi mevcut bir veritabanına eklerken önce eski kopyaları siler, her global anahtarın son yazılan değerini tutar. Bu sırada tablo yazmaya kilitlenir. Bütün örnekleri birlikte yükseltin: eski bir sürüm, var olan global bir anahtarı güncellerken benzersizlik kısıtı hatası alır.
 
 ## Çok-tenant
 
@@ -68,6 +96,6 @@ Provider şu an doğrudan `SqliteConfiguriteStore` kuruyor. `AddConfigurite`'a P
 
 ## Dikkat edilecekler
 
-- Postgres store **şifrelemeyi kendi başına yapmaz** — SQLite'da olduğu gibi `ConfiguriteEncryption.CreateEncryptor` kullanın. Şifreli byte'lar `value` text sütununa aynı şekilde girer.
+- Postgres store **şifrelemeyi kendi başına yapmaz** — SQLite'da olduğu gibi `ConfiguriteEncryption.CreateEncryptor` kullanın, anahtarı ve ortamı da verin: `enc.Encrypt(value, key, environment)`. Şifreli byte'lar `value` text sütununa aynı şekilde girer.
 - Denetim günlüğü tablosu mevcut; `Configurite.Audit`'in `AuditingConfiguriteStore` decorator'ı her iki arka uçla aynı şekilde çalışır.
 - **Bağlantı dizesi sizin sorumluluğunuzda**: SSL, pooling, failover hepsi Npgsql katmanında. Configurite katmanı bilerek incedir.

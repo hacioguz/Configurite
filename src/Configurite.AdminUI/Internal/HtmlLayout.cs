@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Encodings.Web;
 
@@ -9,6 +10,14 @@ namespace Configurite.AdminUI.Internal;
 /// </summary>
 internal static class HtmlLayout
 {
+    /// <summary>
+    /// EN: The package version, without the commit hash the SDK adds after "+".
+    /// TR: Paketin sürümü; SDK'nın "+" işaretinden sonra eklediği commit özeti olmadan.
+    /// </summary>
+    internal static readonly string Version =
+        typeof(HtmlLayout).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+            .InformationalVersion.Split('+')[0];
+
     private const string Css = """
         :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#2f81f7; --danger:#f85149; --good:#3fb950; }
         * { box-sizing:border-box; }
@@ -65,7 +74,7 @@ internal static class HtmlLayout
         sb.Append("</nav>");
         sb.Append("<a href=\"?lang=").Append(otherLang).Append("\">").Append(enc.Encode(Localization.Get("LangToggle", lang))).Append("</a>");
         sb.Append("</header><main>").Append(body).Append("</main>");
-        sb.Append("<footer>Configurite Admin · v8.4 / 9.4 / 10.4</footer></body></html>");
+        sb.Append("<footer>Configurite Admin · v").Append(enc.Encode(Version)).Append("</footer></body></html>");
 
         return sb.ToString();
     }

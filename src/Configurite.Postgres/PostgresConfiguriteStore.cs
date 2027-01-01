@@ -13,6 +13,8 @@ namespace Configurite.Postgres;
 /// </summary>
 public sealed class PostgresConfiguriteStore : IConfiguriteStore
 {
+    private const string GlobalKeyIndexName = "ux_configuration_global_key";
+
     private readonly string _connectionString;
     private readonly string _schemaName;
 
@@ -74,11 +76,58 @@ public sealed class PostgresConfiguriteStore : IConfiguriteStore
 
             CREATE INDEX IF NOT EXISTS ix_audit_log_timestamp
                 ON {Q("audit_log")} (timestamp);
-
-            INSERT INTO {Q("metadata")} (key, value) VALUES ('SchemaVersion', '2')
-                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
             """;
         cmd.ExecuteNonQuery();
+
+        EnsureGlobalKeysAreUnique(conn);
+
+        using var version = conn.CreateCommand();
+        version.CommandText = $"""
+            INSERT INTO {Q("metadata")} (key, value) VALUES ('SchemaVersion', '3')
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+            """;
+        version.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// EN: Schema v3. NULLs are distinct in a UNIQUE constraint, so every update of a global key
+    ///     (environment IS NULL) used to add a row and leave the old value behind. Keeps the last
+    ///     written row per key, then adds a partial unique index so it cannot happen again.
+    /// TR: Şema v3. UNIQUE kısıtında NULL değerler birbirine eşit sayılmaz; bu yüzden global bir
+    ///     anahtarın (environment IS NULL) her güncellemesi yeni satır ekleyip eskisini bırakıyordu.
+    ///     Anahtar başına son yazılan satırı tutar, tekrarını kısmi benzersiz indeksle engeller.
+    /// </summary>
+    private void EnsureGlobalKeysAreUnique(NpgsqlConnection conn)
+    {
+        using (var check = conn.CreateCommand())
+        {
+            check.CommandText = "SELECT to_regclass(@name) IS NOT NULL;";
+            check.Parameters.AddWithValue("@name", Q(GlobalKeyIndexName));
+            if (check.ExecuteScalar() is true)
+            {
+                return;
+            }
+        }
+
+        // EN: The lock keeps other instances from writing between the clean-up and the index. If two
+        //     instances start together, the second waits and then finds nothing left to do.
+        // TR: Kilit, temizlik ile indeks arasında başka örneklerin yazmasını engeller. İki örnek aynı
+        //     anda açılırsa ikincisi bekler ve yapılacak iş kalmadığını görür.
+        using var transaction = conn.BeginTransaction();
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = $"""
+            LOCK TABLE {Q("configuration")} IN SHARE ROW EXCLUSIVE MODE;
+
+            DELETE FROM {Q("configuration")}
+            WHERE environment IS NULL
+              AND id NOT IN (SELECT MAX(id) FROM {Q("configuration")} WHERE environment IS NULL GROUP BY key);
+
+            CREATE UNIQUE INDEX IF NOT EXISTS {GlobalKeyIndexName}
+                ON {Q("configuration")} (key) WHERE environment IS NULL;
+            """;
+        cmd.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     /// <inheritdoc />
@@ -144,10 +193,17 @@ public sealed class PostgresConfiguriteStore : IConfiguriteStore
 
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
+        // EN: environment = NULL never conflicts on (key, environment); global rows are matched
+        //     through the partial unique index.
+        // TR: environment = NULL, (key, environment) üzerinde hiç çakışmaz; global satırlar kısmi
+        //     benzersiz indeks üzerinden eşleştirilir.
+        var conflictTarget = environment is null
+            ? "(key) WHERE environment IS NULL"
+            : "(key, environment)";
         cmd.CommandText = $"""
             INSERT INTO {Q("configuration")} (key, value, is_encrypted, environment, created_utc, updated_utc)
             VALUES (@key, @value, @enc, @env, now(), now())
-            ON CONFLICT (key, environment) DO UPDATE
+            ON CONFLICT {conflictTarget} DO UPDATE
                 SET value = EXCLUDED.value,
                     is_encrypted = EXCLUDED.is_encrypted,
                     updated_utc = now();

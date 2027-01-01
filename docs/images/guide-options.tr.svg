@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" role="img" aria-labelledby="t d" lang="tr" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">Değişikliği hangisi görür</title>
+  <desc id="d">Yeniden yüklemeden sonra IConfiguration ve IOptionsMonitor yeni değeri hemen, IOptionsSnapshot sonraki istekte, IOptions ise ancak uygulama yeniden başlayınca verir.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="978" height="328" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="25" y="125" width="190" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="120.0" y="161.0" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Bir değer kaydedilir</text>
+  <text x="120.0" y="181.0" text-anchor="middle" font-size="13" fill="#334155">~1,5 sn içinde yüklenir</text>
+  <rect x="300" y="30" width="330" height="75" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="465.0" y="63.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">IConfiguration, IOptionsMonitor&lt;T&gt;</text>
+  <text x="465.0" y="83.5" text-anchor="middle" font-size="13" fill="#334155">yeni değer hemen</text>
+  <path d="M215 165L297 68" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="655" y="73" text-anchor="start" font-size="14" fill="#334155">singleton, arka plan işleri</text>
+  <rect x="300" y="125" width="330" height="75" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="465.0" y="158.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">IOptionsSnapshot&lt;T&gt;</text>
+  <text x="465.0" y="178.5" text-anchor="middle" font-size="13" fill="#334155">sonraki istekten itibaren</text>
+  <path d="M215 163L297 163" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="655" y="168" text-anchor="start" font-size="14" fill="#334155">istek boyunca değer değişmez</text>
+  <rect x="300" y="220" width="330" height="75" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="465.0" y="253.5" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">IOptions&lt;T&gt;</text>
+  <text x="465.0" y="273.5" text-anchor="middle" font-size="13" fill="#334155">yeniden başlatınca</text>
+  <path d="M215 165L297 258" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="655" y="263" text-anchor="start" font-size="14" fill="#334155">çalışırken değişmemesi gerekenler</text>
+</svg>

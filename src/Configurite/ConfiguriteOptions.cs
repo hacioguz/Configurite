@@ -38,6 +38,24 @@ public sealed class ConfiguriteOptions
     public string? MasterKey { get; set; }
 
     /// <summary>
+    /// EN: Keys that must be encrypted in the database, as glob patterns such as
+    ///     <c>ConnectionStrings:*</c>. Loading fails if one of them is stored in plain text, so
+    ///     someone who can write to the database cannot replace a secret with a value of their own.
+    /// TR: Veritabanında şifreli olması zorunlu anahtarlar; <c>ConnectionStrings:*</c> gibi glob
+    ///     desenleri. Biri düz metin olarak duruyorsa yükleme başarısız olur; böylece veritabanına
+    ///     yazabilen biri, bir sırrın yerine kendi değerini koyamaz.
+    /// </summary>
+    public IList<string> RequireEncryptedKeys { get; } = new List<string>();
+
+    /// <summary>
+    /// EN: Refuse encrypted values written by older releases, which are not bound to their key and
+    ///     environment. Turn it on after running <c>configurite rotate</c>, which converts them all.
+    /// TR: Eski sürümlerin yazdığı, anahtarına ve ortamına bağlı olmayan şifreli değerleri reddeder.
+    ///     Hepsini dönüştüren <c>configurite rotate</c> çalıştırıldıktan sonra açın.
+    /// </summary>
+    public bool RejectUnboundValues { get; set; }
+
+    /// <summary>
     /// EN: Throw when the database file is missing instead of returning an empty configuration.
     /// TR: Veritabanı dosyası yoksa boş yapılandırma döndürmek yerine hata fırlat.
     /// </summary>

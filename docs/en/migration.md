@@ -5,10 +5,12 @@
 ```csharp
 using Configurite.Migration;
 
-using var migrator = new JsonToSqliteMigrator("appsettings.db");
+var dbPath = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
+
+using var migrator = new JsonToSqliteMigrator(dbPath);
 
 var result = migrator.MigrateDirectory(
-    AppContext.BaseDirectory,
+    builder.Environment.ContentRootPath,
     baseFileName: "appsettings",
     options: new MigrationOptions
     {
@@ -24,6 +26,10 @@ Console.WriteLine($"{result.FilesProcessed} files / {result.KeysWritten} keys / 
 ```
 
 ## File-name conventions
+
+![Three appsettings files become rows; the file name sets the environment and matching keys are encrypted](../images/migration.en.svg)
+
+*The environment comes from the file name, encryption from the patterns.*
 
 | File | Environment column |
 |---|---|
@@ -64,6 +70,6 @@ By default, `Overwrite = true` — re-running the migration replaces matching ro
 ## Recommended workflow
 
 1. Land Configurite in a feature branch with the migration call gated behind `if (!File.Exists(dbPath))`.
-2. Run once locally; commit the resulting `appsettings.db` if it's safe (it is — encrypted secrets are useless without the master key).
+2. Run once locally, and keep the resulting `appsettings.db` out of Git. The encrypted values are useless without the master key, but everything else is readable and old copies stay in the history. Deliver the file separately from the code.
 3. Delete the old `appsettings*.json` files (or keep them for emergency rollback).
-4. Add the `*.db-journal`, `*.db-wal`, `*.db-shm` patterns to `.gitignore`.
+4. Before your next commit, add the `*.db`, `*.db-journal`, `*.db-wal`, `*.db-shm` patterns to `.gitignore`.

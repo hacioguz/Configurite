@@ -39,6 +39,9 @@ internal static class Localization
         ["ActionAdd"] = ("Add new", "Yeni ekle"),
         ["ActionReveal"] = ("Show", "Göster"),
         ["EncryptedHidden"] = ("(encrypted)", "(şifreli)"),
+        ["CannotVerify"] = (
+            "This value cannot be verified. The master key is wrong, or the value was altered or copied from another key.",
+            "Bu değer doğrulanamadı. Ana anahtar yanlış ya da değer değiştirilmiş veya başka bir anahtardan kopyalanmış."),
         ["NewKeyTitle"] = ("New value", "Yeni değer"),
         ["EditKeyTitle"] = ("Edit value", "Değeri düzenle"),
         ["FieldEncrypt"] = ("Encrypt this value", "Bu değeri şifrele"),
@@ -52,6 +55,8 @@ internal static class Localization
                                "Ana anahtar yok — şifreli değerler görüntülenemez."),
         ["DeleteConfirm"] = ("Delete this key? This cannot be undone.",
                                "Bu anahtar silinsin mi? Geri alınamaz."),
+        ["InvalidToken"] = ("This form has expired or was not sent from the admin page. Reload the page and try again.",
+                               "Formun süresi dolmuş ya da istek yönetim sayfasından gelmemiş. Sayfayı yenileyip tekrar deneyin."),
         ["LangCookie"] = ("configurite_lang", "configurite_lang"),
     };
 

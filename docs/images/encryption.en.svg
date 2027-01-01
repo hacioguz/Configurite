@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" role="img" aria-labelledby="t d" lang="en" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">How a value is encrypted</title>
+  <desc id="d">PBKDF2 derives the data key from the master key and the salt. AES-256-GCM encrypts the value with a fresh nonce and ties it to its key and environment. Nonce, ciphertext and tag are stored together as base64.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b91c1c"/></marker></defs>
+  <rect x="1" y="1" width="978" height="398" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="30" y="35" width="210" height="60" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="135.0" y="61" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Master key</text>
+  <text x="135.0" y="81" text-anchor="middle" font-size="13" fill="#334155">from you, never stored</text>
+  <rect x="30" y="115" width="210" height="60" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="135.0" y="141" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Salt (32 B)</text>
+  <text x="135.0" y="161" text-anchor="middle" font-size="13" fill="#334155">one per database</text>
+  <rect x="310" y="70" width="170" height="70" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="395.0" y="101" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">PBKDF2</text>
+  <text x="395.0" y="121" text-anchor="middle" font-size="13" fill="#334155">600 000 iterations</text>
+  <path d="M240 65L307 92" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M240 145L307 118" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="550" y="70" width="170" height="70" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="635.0" y="101" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">AES-256-GCM</text>
+  <text x="635.0" y="121" text-anchor="middle" font-size="13" fill="#334155">data key (32 B)</text>
+  <path d="M480 105H547" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="780" y="20" width="170" height="50" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="865" y="41" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Value</text>
+  <text x="865" y="59" text-anchor="middle" font-size="13" fill="#334155">plain text</text>
+  <rect x="780" y="82" width="170" height="50" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="865" y="103" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Nonce (12 B)</text>
+  <text x="865" y="121" text-anchor="middle" font-size="13" fill="#334155">new every time</text>
+  <rect x="780" y="144" width="170" height="50" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="865" y="165" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Row</text>
+  <text x="865" y="183" text-anchor="middle" font-size="13" fill="#334155">key, environment</text>
+  <path d="M780 45L723 85" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M780 107L723 105" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M780 169L723 125" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M635 140V235" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="40" y="228" text-anchor="start" font-size="14" font-weight="600" fill="#0f172a">Stored in the Value column, "v2:" and then base64:</text>
+  <rect x="40" y="240" width="190" height="70" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="135.0" y="271" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Nonce</text>
+  <text x="135.0" y="291" text-anchor="middle" font-size="13" fill="#334155">12 B</text>
+  <rect x="230" y="240" width="490" height="70" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="475.0" y="271" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Ciphertext</text>
+  <text x="475.0" y="291" text-anchor="middle" font-size="13" fill="#334155">as long as the value</text>
+  <rect x="720" y="240" width="220" height="70" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="830.0" y="271" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Tag</text>
+  <text x="830.0" y="291" text-anchor="middle" font-size="13" fill="#334155">16 B</text>
+  <text x="940" y="340" text-anchor="end" font-size="13" fill="#334155">a changed byte or another row fails the tag</text>
+</svg>

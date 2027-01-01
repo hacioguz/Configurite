@@ -26,7 +26,6 @@ internal static class MigrateCommand
 {
     public static int Execute(string[] argv, TextWriter stdout, TextWriter stderr)
     {
-        _ = stderr;
         var flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "no-overwrite" };
         var args = Args.Parse(argv, flags);
 
@@ -43,7 +42,7 @@ internal static class MigrateCommand
             options.EnvironmentOverride = env;
         }
 
-        using var migrator = new JsonToSqliteMigrator(dbPath, args.Single("master-key"));
+        using var migrator = new JsonToSqliteMigrator(dbPath, KeyInput.Read(args, "master-key", stderr));
 
         MigrationResult result;
         if (Directory.Exists(source))
@@ -67,11 +66,10 @@ internal static class RotateCommand
 {
     public static int Execute(string[] argv, TextWriter stdout, TextWriter stderr)
     {
-        _ = stderr;
         var args = Args.Parse(argv, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         var dbPath = args.RequirePositional(0, "<db>");
-        var oldKey = args.Require("old");
-        var newKey = args.Require("new");
+        var oldKey = KeyInput.Require(args, "old", stderr);
+        var newKey = KeyInput.Require(args, "new", stderr);
 
         var rotator = new ConfiguriteKeyRotator(dbPath);
         var result = rotator.Rotate(oldKey, newKey);
@@ -102,8 +100,8 @@ internal static class GetCommand
 
         if (entry.IsEncrypted)
         {
-            using var enc = BuildEncryptor(store, args.Single("master-key"));
-            stdout.WriteLine(enc.Decrypt(entry.Value));
+            using var enc = BuildEncryptor(store, KeyInput.Read(args, "master-key", stderr));
+            stdout.WriteLine(enc.Decrypt(entry.Value, key, entry.Environment));
         }
         else
         {
@@ -121,7 +119,6 @@ internal static class SetCommand
 {
     public static int Execute(string[] argv, TextWriter stdout, TextWriter stderr)
     {
-        _ = stderr;
         var flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "encrypt" };
         var args = Args.Parse(argv, flags);
 
@@ -136,8 +133,8 @@ internal static class SetCommand
 
         if (encrypt)
         {
-            using var enc = GetCommand.BuildEncryptor(store, args.Single("master-key"));
-            store.Upsert(key, enc.Encrypt(value), isEncrypted: true, environment);
+            using var enc = GetCommand.BuildEncryptor(store, KeyInput.Read(args, "master-key", stderr));
+            store.Upsert(key, enc.Encrypt(value, key, environment), isEncrypted: true, environment);
         }
         else
         {
@@ -153,7 +150,6 @@ internal static class ListCommand
 {
     public static int Execute(string[] argv, TextWriter stdout, TextWriter stderr)
     {
-        _ = stderr;
         var flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "reveal" };
         var args = Args.Parse(argv, flags);
 
@@ -181,8 +177,8 @@ internal static class ListCommand
                 {
                     if (reveal)
                     {
-                        encryptor ??= GetCommand.BuildEncryptor(store, args.Single("master-key"));
-                        display = encryptor.Decrypt(entry.Value);
+                        encryptor ??= GetCommand.BuildEncryptor(store, KeyInput.Read(args, "master-key", stderr));
+                        display = encryptor.Decrypt(entry.Value, key, entry.Environment);
                     }
                     else
                     {
@@ -262,7 +258,6 @@ internal static class ExportCommand
 {
     public static int Execute(string[] argv, TextWriter stdout, TextWriter stderr)
     {
-        _ = stderr;
         var flags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "decrypt", "include-encrypted", "per-env" };
         var args = Args.Parse(argv, flags);
         var dbPath = args.RequirePositional(0, "<db>");
@@ -274,7 +269,7 @@ internal static class ExportCommand
         {
             DecryptWithMasterKey = args.HasFlag("decrypt"),
             IncludeEncrypted = args.HasFlag("include-encrypted"),
-            MasterKey = args.Single("master-key"),
+            MasterKey = KeyInput.Read(args, "master-key", stderr),
         };
 
         using var exporter = new SqliteToJsonExporter(dbPath);

@@ -68,7 +68,6 @@ public sealed class SqliteToJsonExporter : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(baseFileName);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        Directory.CreateDirectory(directory);
         options ??= new ExportOptions();
 
         var allRows = ReadEverything();
@@ -77,8 +76,16 @@ public sealed class SqliteToJsonExporter : IDisposable
                                   .Distinct(StringComparer.OrdinalIgnoreCase)
                                   .ToList();
 
+        // EN: Checked before anything is written, so a bad name does not leave a partial export.
+        // TR: Hiçbir şey yazılmadan denetlenir; hatalı bir ad yarım kalmış çıktı bırakmaz.
+        foreach (var env in environments)
+        {
+            RequireSafeFileNamePart(env);
+        }
+
         var results = new List<ExportResult>();
 
+        Directory.CreateDirectory(directory);
         var globalPath = Path.Combine(directory, baseFileName + ".json");
         File.WriteAllText(globalPath, BuildJsonFromRows(allRows.Where(r => r.Environment is null), options));
         results.Add(new ExportResult(new FileInfo(globalPath).Length, null));
@@ -92,6 +99,21 @@ public sealed class SqliteToJsonExporter : IDisposable
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// EN: Environment names come from the database and end up in a file name. A separator in the
+    ///     name could write outside the export folder, so it is refused on every platform.
+    /// TR: Ortam adları veritabanından gelir ve dosya adına girer. Addaki bir ayraç, çıktı klasörünün
+    ///     dışına yazdırabilir; bu yüzden her platformda reddedilir.
+    /// </summary>
+    private static void RequireSafeFileNamePart(string environment)
+    {
+        if (environment.AsSpan().ContainsAny("/\\:") || environment.Any(char.IsControl))
+        {
+            throw new InvalidOperationException(
+                $"Environment name '{environment}' cannot be used in a file name. Rename it, or export it alone with an explicit output path.");
+        }
     }
 
     private string BuildJsonFromRows(IEnumerable<RawRow> rows, ExportOptions options)
@@ -130,7 +152,7 @@ public sealed class SqliteToJsonExporter : IDisposable
         if (options.DecryptWithMasterKey)
         {
             _encryptor ??= ConfiguriteEncryption.CreateEncryptor(_store, options.MasterKey);
-            return _encryptor.Decrypt(row.Value);
+            return _encryptor.Decrypt(row.Value, row.Key, row.Environment);
         }
 
         return options.IncludeEncrypted ? "(encrypted)" : null;

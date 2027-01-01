@@ -6,26 +6,33 @@
 
 `appsettings.json` gizli verileri düz metin olarak taşır. Configurite onu şifrelenmiş bir SQLite dosyasıyla değiştirir, standart `IConfiguration` API'sini korur ve şunları ekler:
 
-- Değer başına **AES-256-GCM** şifreleme (PBKDF2-HMAC-SHA256, 200K iterasyon).
+- Değer başına **AES-256-GCM** şifreleme (PBKDF2-HMAC-SHA256, 600 000 iterasyon); değer kendi anahtarına ve ortamına bağlıdır.
+- **Üzerine yazarak silme**: silinen ve değiştirilen değerlerin üzerine dosyada sıfır yazılır.
 - `FileSystemWatcher` ve `IChangeToken` ile **hot reload**.
+- **Salt okunur çalışma**: yönetim paneli yoksa uygulamanın veritabanına yazma izni gerekmez.
 - Tek dosyada **ortam-bilinçli** override'lar (`Development`, `Production`, …).
 - Mevcut tüm `appsettings*.json` dosyalarından **tek seferlik geçiş**.
 
+![Ayarlar JSON dosyalarından şifreli bir SQLite dosyasına taşınır; Configurite onları kodunuz için bellekte çözer](../images/overview.tr.svg)
+
+*CLI ve yönetim paneli, uygulamanızla aynı veritabanını kullanır.*
+
 ## İçindekiler
 
-1. [Başlangıç](baslangic.md)
-2. [Şifreleme modeli](sifreleme.md)
-3. [appsettings.json'dan geçiş](gecis.md)
-4. [Hot reload](hot-reload.md)
-5. [Anahtar rotasyonu](anahtar-rotasyonu.md)
-6. [CLI aracı](cli.md)
-7. [Yönetim paneli](yonetim-paneli.md)
-8. [Performans](performans.md)
-9. [Güvenlik mimarisi](guvenlik.md)
-10. [Gözlemlenebilirlik](gozlemlenebilirlik.md)
-11. [PostgreSQL arka ucu](postgres-arka-uc.md)
-12. [Sürümleme politikası](surumleme.md)
-13. [API referansı](api-referansi.md)
+1. [Başlangıç](getting-started.md)
+2. [Geliştirici kılavuzu](developer-guide.md): boş projeden canlı ortama
+3. [Şifreleme modeli](encryption.md)
+4. [appsettings.json'dan geçiş](migration.md)
+5. [Hot reload](hot-reload.md)
+6. [Anahtar rotasyonu](key-rotation.md)
+7. [CLI aracı](cli.md)
+8. [Yönetim paneli](admin-ui.md)
+9. [Performans](benchmarks.md)
+10. [Güvenlik mimarisi](security.md)
+11. [Gözlemlenebilirlik](observability.md)
+12. [PostgreSQL arka ucu](postgres-backend.md)
+13. [Sürümleme politikası](versioning.md)
+14. [API referansı](api-reference.md)
 
 ## 30 saniyede başla
 
@@ -36,11 +43,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddConfigurite(opts =>
 {
-    opts.DatabasePath   = "appsettings.db";
+    opts.DatabasePath   = Path.Combine(builder.Environment.ContentRootPath, "appsettings.db");
     opts.Environment    = builder.Environment.EnvironmentName;
     opts.ReloadOnChange = true;
 });
 ```
+
+Göreli bir `DatabasePath`, proje klasörüne değil derleme çıktısı klasörüne göre çözülür; örnekte tam yol bu yüzden veriliyor.
 
 Sonra dilediğin yerde:
 

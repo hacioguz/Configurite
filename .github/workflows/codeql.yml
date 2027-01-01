@@ -1,0 +1,59 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'   # weekly: new queries can find problems in unchanged code
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # EN: Looks for security flaws in the C# code and in the workflows themselves. Findings appear
+  #     under Security → Code scanning. Keep CodeQL "default setup" off in the repository
+  #     settings; GitHub refuses results from this file while it is on.
+  # TR: C# kodunda ve iş akışlarının kendisinde güvenlik açığı arar. Bulgular Security → Code
+  #     scanning altında görünür. Depo ayarlarında CodeQL "default setup" kapalı kalmalıdır;
+  #     açıkken GitHub bu dosyanın sonuçlarını reddeder.
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write   # uploads the findings
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, actions]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+
+      # EN: "none" reads the source without compiling it. CodeQL does not list .NET 11 as a
+      #     supported build yet, and this mode does not depend on the compiler version.
+      # TR: "none" kaynağı derlemeden okur. CodeQL, .NET 11'i desteklenen derlemeler arasında
+      #     henüz saymıyor; bu kip derleyici sürümüne bağlı değildir.
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

@@ -10,8 +10,14 @@ SITE="$ROOT/docs/site"
 #    Markdown içeriğini yansıt (TOC'lar docs/site/{en,tr} altında).
 for lang in en tr; do
     mkdir -p "$SITE/$lang"
-    rsync -a --include='*.md' --exclude='*' "$ROOT/docs/$lang/" "$SITE/$lang/"
+    # EN: --delete drops copies of renamed pages; the excluded toc.yml is left alone.
+    # TR: --delete adı değişen sayfaların eski kopyalarını siler; hariç tutulan toc.yml'e dokunmaz.
+    rsync -a --delete --include='*.md' --exclude='*' "$ROOT/docs/$lang/" "$SITE/$lang/"
 done
+
+# EN: Drawings are referenced as ../images/ from both languages.
+# TR: Çizimlere her iki dilden de ../images/ ile başvurulur.
+rsync -a --delete "$ROOT/docs/images/" "$SITE/images/"
 
 # 1b) Mirror brand assets — DocFX copies these to _site/ via the resource glob
 #     in docfx.json ("icon.png", "logo-*.png"). _appLogoPath/_appFaviconPath

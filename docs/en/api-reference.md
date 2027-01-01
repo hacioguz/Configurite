@@ -20,7 +20,9 @@ IConfigurationBuilder AddConfigurite(this IConfigurationBuilder builder, Action<
 | `CreateIfMissing` | `true` | Creates the file + schema if absent. |
 | `Optional` | `false` | When the file is missing and `CreateIfMissing = false`, return empty instead of throwing. |
 | `MasterKey` | `null` | Highest-priority master key source. |
-| `ReloadOnChange` | `false` | Enable hot reload via `FileSystemWatcher`. |
+| `RequireEncryptedKeys` | empty | Glob patterns of keys that must be encrypted; loading fails if one is in plain text. |
+| `RejectUnboundValues` | `false` | Refuse values in the older format that is not bound to its row. Turn on after `rotate`. |
+| `ReloadOnChange` | `false` | Enable hot reload (file system events plus a once-a-second check). |
 
 ### `SqliteConfigurationProvider`
 
@@ -30,7 +32,7 @@ IConfigurationBuilder AddConfigurite(this IConfigurationBuilder builder, Action<
 
 `IConfigurationSource`. Carries `ConfiguriteOptions Options { get; set; }`.
 
-## `Configurite.Storage` namespace *(since 8.3 / 9.3 / 10.3)*
+## `Configurite.Storage` namespace
 
 ### `IConfiguriteStore`
 
@@ -56,7 +58,7 @@ void WriteMetadata(string key, string value);
 public readonly record struct ConfigEntry(string Value, bool IsEncrypted, string? Environment);
 ```
 
-`Value` is plaintext when `IsEncrypted = false`, otherwise the base64 ciphertext payload.
+`Value` is plaintext when `IsEncrypted = false`, otherwise the encrypted payload (`v2:` + base64).
 
 ## `Configurite.Encryption` namespace
 
@@ -65,13 +67,18 @@ public readonly record struct ConfigEntry(string Value, bool IsEncrypted, string
 ```csharp
 string Encrypt(string plaintext);
 string Decrypt(string ciphertext);
+
+string Encrypt(string plaintext, string key, string? environment);
+string Decrypt(string ciphertext, string key, string? environment);
 ```
+
+Use the overloads with `key` and `environment`: the value then decrypts only for that row, and values from older releases are read too. The two short ones work with the older, unbound format. A custom implementation that does not override the new overloads throws `NotSupportedException`.
 
 ### `AesGcmConfigEncryptor`
 
-`IConfigEncryptor, IDisposable`. Constructor: `(string masterKey, byte[] salt)`. Static helper: `GenerateSalt()` returns 32 random bytes.
+`IConfigEncryptor, IDisposable`. Constructor: `(string masterKey, byte[] salt)`. Static helper: `GenerateSalt()` returns 32 random bytes; `IsBound(string ciphertext)` tells whether a value is bound to its row. The data key is derived on first use.
 
-### `ConfiguriteEncryption` *(since 8.3 / 9.3 / 10.3)*
+### `ConfiguriteEncryption`
 
 ```csharp
 static AesGcmConfigEncryptor  CreateEncryptor(IConfiguriteStore store, string? explicitMasterKey = null);
@@ -80,7 +87,7 @@ static AesGcmConfigEncryptor? TryCreateEncryptor(IConfiguriteStore store, string
 
 High-level helper: resolves the master key (explicit → env var → key file), reads/creates the per-database salt, and returns a ready-to-use `AesGcmConfigEncryptor`. `Create` throws when no key is found; `Try` returns `null`.
 
-### `ConfiguriteKeyRotator` *(since 1.1)*
+### `ConfiguriteKeyRotator`
 
 ```csharp
 ConfiguriteKeyRotator(string databasePath);
@@ -126,7 +133,7 @@ MigrationResult MigrateDirectory(string directory, string baseFileName = "appset
 record MigrationResult(int FilesProcessed, int KeysWritten, int KeysEncrypted, int KeysSkipped);
 ```
 
-## SQLite schema (Configurite 1.0)
+## SQLite schema
 
 ```sql
 CREATE TABLE Configuration (
@@ -141,6 +148,9 @@ CREATE TABLE Configuration (
 );
 
 CREATE INDEX IX_Configuration_Environment ON Configuration(Environment);
+
+-- One row per global key (schema v3)
+CREATE UNIQUE INDEX UX_Configuration_GlobalKey ON Configuration(Key) WHERE Environment IS NULL;
 
 CREATE TABLE Metadata (
     Key   TEXT PRIMARY KEY,

@@ -1,8 +1,6 @@
 # PostgreSQL backend
 
-> Available since `Configurite.Postgres` 8.5 / 9.5 / 10.5.
-
-When SQLite's per-host file model doesn't fit (multi-instance services, Kubernetes, centrally-managed config), swap in PostgreSQL. The same `IConfiguriteStore` API; same encryption, audit log, admin UI compatibility.
+When SQLite's per-host file model doesn't fit (multi-instance services, Kubernetes, centrally-managed config), swap in PostgreSQL. The same `IConfiguriteStore` API; same encryption. The CLI and the admin UI work with SQLite only for now.
 
 ## Install
 
@@ -46,6 +44,9 @@ CREATE TABLE configurite.configuration (
 
 CREATE INDEX ix_configuration_environment ON configurite.configuration (environment);
 
+-- One row per global key (schema v3)
+CREATE UNIQUE INDEX ux_configuration_global_key ON configurite.configuration (key) WHERE environment IS NULL;
+
 CREATE TABLE configurite.metadata (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -64,6 +65,8 @@ CREATE INDEX ix_audit_log_timestamp ON configurite.audit_log (timestamp);
 ```
 
 The schema mirrors SQLite: same column names (snake-cased to match PG conventions), same semantics, same `UNIQUE(key, environment)` for environment-override behaviour.
+
+The partial index covers global keys, because `UNIQUE(key, environment)` does not apply when `environment` is NULL. When `EnsureSchema()` adds it to an existing database, it first deletes stale duplicates and keeps the last written value of each global key. The table is locked against writes while this runs. Upgrade all instances together: an older release fails with a unique constraint error when it updates an existing global key.
 
 ## Multi-tenant
 
@@ -93,6 +96,6 @@ The provider currently constructs a `SqliteConfiguriteStore` directly. Wiring th
 
 ## Caveats
 
-- The Postgres store **does not implement encryption itself** — use `ConfiguriteEncryption.CreateEncryptor` exactly as you would for SQLite. Encrypted bytes go in the `value` text column the same way.
+- The Postgres store **does not implement encryption itself** — use `ConfiguriteEncryption.CreateEncryptor` exactly as you would for SQLite, and pass the key and environment: `enc.Encrypt(value, key, environment)`. Encrypted bytes go in the `value` text column the same way.
 - Audit log table exists; the `AuditingConfiguriteStore` decorator from `Configurite.Audit` works the same way against either backend.
 - **Connection string is your responsibility**: SSL, pooling, failover all happen at the Npgsql layer. The Configurite layer is intentionally thin.

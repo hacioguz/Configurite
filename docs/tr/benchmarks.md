@@ -14,7 +14,7 @@ Amaç *büyüklük mertebesi* hissi vermek, satıcılarla karşılaştırılabil
 | Decrypt | 16 B | **2.0 µs** | 376 B |
 | Decrypt | 256 B | 2.4 µs | 1.6 KB |
 | Decrypt | 4 KB | 6.9 µs | 20 KB |
-| **PBKDF2 anahtar türetimi** (200 000 iterasyon, süreç başına tek seferlik) | — | **30.5 ms** | 159 B |
+| **PBKDF2 anahtar türetimi** (600 000 iterasyon, süreç başına tek seferlik; 2027-01, .NET 10 ile ölçüldü) | — | **90 ms** | 1,1 KB |
 
 **Sonuç**: AES-GCM tek başına yapılandırma sırrı boyutlarında pratikte bedava (tek haneli mikrosaniye). PBKDF2 maliyeti süreç başına tek seferliktir ve tüm şifreli satırlar arasında amorti edilir.
 
@@ -45,16 +45,18 @@ Amaç *büyüklük mertebesi* hissi vermek, satıcılarla karşılaştırılabil
 
 ## Provider yükleme
 
+> Ocak 2027'de .NET 10 ve Apple M4 Pro ile ölçüldü.
+
 | Senaryo | Satır sayısı | Ortalama | Tahsis |
 |---|---:|---:|---:|
-| Sadece düz değerler | 10 | **43 µs** | 13 KB |
-| Sadece düz değerler | 100 | 94 µs | 44 KB |
-| Sadece düz değerler | 1 000 | 600 µs | 359 KB |
-| %50 şifreli (anahtar çözümlemeli) | 10 | **38 ms** | 16 KB |
-| %50 şifreli | 100 | 39 ms | 67 KB |
-| %50 şifreli | 1 000 | 34 ms | 580 KB |
+| Sadece düz değerler | 10 | **35 µs** | 16 KB |
+| Sadece düz değerler | 100 | 73 µs | 33 KB |
+| Sadece düz değerler | 1 000 | 467 µs | 262 KB |
+| %50 şifreli (anahtar çözümlemeli) | 10 | **90 ms** | 21 KB |
+| %50 şifreli | 100 | 91 ms | 64 KB |
+| %50 şifreli | 1 000 | 93 ms | 549 KB |
 
-**Sonuç**: Şifreli sırlar kullanan bir uygulama startup'ta PBKDF2 için ~30 ms ödenir; sonrasında satır başına çözüm maliyeti ihmal edilebilir (birkaç µs). Şifreleme **kullanmayan** bir uygulamada tüm yapılandırma yüklemesi ~100 anahtara kadar milisaniye altıdır.
+**Sonuç**: Şifreli sırlar kullanan bir uygulama startup'ta PBKDF2 için ~90 ms ödenir; sonrasında satır başına çözüm maliyeti ihmal edilebilir (birkaç µs). Şifreleme **kullanmayan** bir uygulamada tüm yapılandırma yüklemesi ~100 anahtara kadar milisaniye altıdır.
 
 ## Pratikte ne anlama geliyor
 
@@ -62,8 +64,8 @@ Amaç *büyüklük mertebesi* hissi vermek, satıcılarla karşılaştırılabil
 |---|---|
 | Küçük servis, düz yapılandırma | ~50 µs |
 | Tipik web API, ~100 anahtar, şifreleme yok | ~100 µs |
-| Şifreli sırları olan üretim uygulaması | ~30 ms (tek seferlik PBKDF2) |
-| Büyük monolit, ~1 000 anahtar, yarısı şifreli | ~35 ms |
+| Şifreli sırları olan üretim uygulaması | ~90 ms (tek seferlik PBKDF2) |
+| Büyük monolit, ~1 000 anahtar, yarısı şifreli | ~93 ms |
 
 Configurite hiçbir istek hot-path'ında değil — tek ilgili sayılar *startup* ve *hot reload*. İkisi de makul herhangi bir hedef altında bitiyor.
 

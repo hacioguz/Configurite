@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 300" role="img" aria-labelledby="t d" lang="tr" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">Hot reload adımları</title>
+  <desc id="d">Yazma, dosya olayıyla ya da saniyelik kontrolle fark edilir, 250 ms beklenir, veritabanı yeniden okunur ve tüketicilere haber verilir.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b91c1c"/></marker></defs>
+  <rect x="1" y="1" width="978" height="298" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <rect x="25" y="110" width="150" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="100.0" y="146" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Satır değişir</text>
+  <text x="100.0" y="166" text-anchor="middle" font-size="13" fill="#334155">CLI, panel, kod</text>
+  <rect x="235" y="35" width="180" height="75" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="325.0" y="68" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Dosya olayı</text>
+  <text x="325.0" y="88" text-anchor="middle" font-size="13" fill="#334155">FileSystemWatcher</text>
+  <rect x="235" y="190" width="180" height="75" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="325.0" y="224" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Saniyede bir bakış</text>
+  <text x="325.0" y="244" text-anchor="middle" font-size="13" fill="#334155">boyut ve zaman</text>
+  <rect x="475" y="110" width="130" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="540.0" y="146" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">250 ms bekle</text>
+  <text x="540.0" y="166" text-anchor="middle" font-size="13" fill="#334155">tek yükleme</text>
+  <rect x="655" y="110" width="140" height="80" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="725.0" y="146" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">Yeniden oku</text>
+  <text x="725.0" y="166" text-anchor="middle" font-size="13" fill="#334155">ve çöz</text>
+  <rect x="840" y="110" width="118" height="80" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="899.0" y="137" text-anchor="middle" font-size="15" font-weight="600" fill="#0f172a">OnReload()</text>
+  <text x="899.0" y="157" text-anchor="middle" font-size="13" fill="#334155">IOptions-</text>
+  <text x="899.0" y="175" text-anchor="middle" font-size="13" fill="#334155">Monitor&lt;T&gt;</text>
+  <path d="M175 135L232 80" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M175 165L232 220" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M415 75L472 135" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M415 225L472 165" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M605 150H652" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M795 150H837" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+</svg>
